@@ -106,6 +106,27 @@ if (-not $d.Contains('ULTRON_LANG')) {
   $ekle += @{ ULTRON_LANG = 'tr'; ULTRON_STT_LANG = 'tr'; ULTRON_DESKTOP_STT = 'small'; ULTRON_VOICE = 'tr-TR-AhmetNeural'; ULTRON_AUTO_PILOT = '1' }
 }
 EnvYaz $ekle
+# MIMO yerel sunucu: eski kurulumlarin 8192'lik hafizasi Pilot icin kucuk; 32768'e cikar.
+$mimoBat = Join-Path $MIMO 'baslat.bat'
+if (Test-Path $mimoBat) {
+  $icerik = Get-Content $mimoBat -Raw
+  if ($icerik -match ' -c 8192 ') {
+    Set-Content -Path $mimoBat -Value ($icerik -replace ' -c 8192 ', ' -c 32768 ') -Encoding ASCII -NoNewline
+    Yaz '  MIMO hafizasi 32768''e cikarildi.' Green
+    $calisan = @(Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" |
+      Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($MIMO, [StringComparison]::OrdinalIgnoreCase) })
+    if ($calisan.Count) {
+      foreach ($p in $calisan) {
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+        $ust = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" -ErrorAction SilentlyContinue
+        if ($ust -and $ust.Name -eq 'cmd.exe') { Stop-Process -Id $ust.ProcessId -Force -ErrorAction SilentlyContinue }
+      }
+      Start-Sleep -Seconds 2
+      Start-Process -FilePath $mimoBat -WorkingDirectory $MIMO -WindowStyle Minimized
+      Yaz '  MIMO yeni ayarla yeniden baslatildi.' Green
+    }
+  }
+}
 try {
   $ws = New-Object -ComObject WScript.Shell
   $masa = [Environment]::GetFolderPath('Desktop')

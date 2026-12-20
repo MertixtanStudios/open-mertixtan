@@ -9,7 +9,7 @@ Changed:
   for PC tasks (`ULTRON_AUTO_PILOT`), keyboard/mouse access gate, `/v1/ultron/pc-access`,
   retry on rate limits, a longer wait for models on this PC, and clear Turkish error messages.
 - `src/ultron/server/desktop_control.py`: password typing only through a masked box the user fills in.
-- `src/ultron/server/pilot_mode.py`: Turkish, access levels, longer read timeout for local models.
+- `src/ultron/server/pilot_mode.py`: Turkish messages and error reasons, access levels, longer read timeout for local models.
 - `src/ultron/ultron_desktop.py`: Turkish speech recognition, the "Mertixtan" wake word,
   Pilot bar (mic, typing, short reply text), blue orb, Mertixtan tray menu.
 - `src/ultron/pilot_pill.py`: blue accent.

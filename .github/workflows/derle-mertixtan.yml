@@ -114,6 +114,19 @@ jobs:
           uv run python sohbet_testi.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Guncelleme testi (eski MIMO ayari + Kur / Guncelle tekrar)
+        continue-on-error: true
+        run: |
+          $bat = Join-Path $env:LOCALAPPDATA 'MIMO-Yerel\baslat.bat'
+          (Get-Content $bat -Raw) -replace ' -c 32768 ', ' -c 8192 ' | Set-Content $bat -Encoding ASCII -NoNewline
+          & "$env:LOCALAPPDATA\Mertixtan\scripts\kur.ps1" -BaslatmaSorma
+          if (-not $?) { exit 1 }
+          if (-not ((Get-Content $bat -Raw) -match ' -c 32768 ')) { Write-Host 'MIMO ayari guncellenmedi'; exit 1 }
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; try { if ((Invoke-WebRequest http://127.0.0.1:8090/health -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { $ok = $true; break } } catch {} }
+          if (-not $ok) { Write-Host 'MIMO yeniden baslamadi'; exit 1 }
+          Write-Host 'Guncelleme testi tamam: MIMO 32768 ile calisiyor.'
+
       - name: Paketle ve yayinla
         working-directory: mertixtan-exe
         env:

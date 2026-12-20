@@ -60,7 +60,7 @@ title MIMO Yerel Sunucu ($($m.Ad)) - http://127.0.0.1:$MIMO_PORT
 cd /d "%~dp0"
 echo $($m.Ad) yerel sunucu: http://127.0.0.1:$MIMO_PORT/v1  (model adi: mimo, $tur)
 echo Kapatmak icin bu pencereyi kapatin.
-"$klasor\llama-server.exe" -m "$($m.Dosya)" --host 127.0.0.1 --port $MIMO_PORT --api-key $MIMO_ANAHTAR --alias mimo --jinja --reasoning off -c 8192 --cache-reuse 256 --threads $cekirdek $ek
+"$klasor\llama-server.exe" -m "$($m.Dosya)" --host 127.0.0.1 --port $MIMO_PORT --api-key $MIMO_ANAHTAR --alias mimo --jinja --reasoning off -c 32768 --cache-reuse 256 --threads $cekirdek $ek
 pause
 "@ | Set-Content -Path $bat -Encoding ASCII
   Start-Process -FilePath $bat -WorkingDirectory $MIMO -WindowStyle Minimized

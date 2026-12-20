@@ -156,6 +156,70 @@ class _Stop:
         self._done.set()
 
 
+# -- Open Mertixtan: what Pilot says, in Turkish when ULTRON_LANG=tr -----------------
+_TR_SAY = {
+    "You pressed Esc twice, so I stopped.": "İki kez Esc'ye bastın, durdum.",
+    "You moved the mouse, so I stopped.": "Fareyi oynattın, durdum.",
+    "Pilot mode on. Tell me what to do on your PC. Press Esc twice to stop me.": (
+        "Pilot açık. Bilgisayarda ne yapmamı istediğini söyle. "
+        "Durdurmak için iki kez Esc'ye bas."
+    ),
+    "Pilot mode off.": "Pilot kapandı.",
+    "I'm already driving. Press Esc twice to stop me first.": (
+        "Zaten bir iş yapıyorum. Önce iki kez Esc'ye basıp beni durdur."
+    ),
+    "I couldn't work out what to do next, so I stopped.": (
+        "Sonra ne yapacağımı çıkaramadım, durdum."
+    ),
+    "I stopped after several steps; tell me if there's more to do.": (
+        "Birkaç adımdan sonra durdum; yapılacak başka bir şey varsa söyle."
+    ),
+}
+_TR_PATTERNS = (
+    (re.compile(r"^Opened (.+?)\.?$"), r"\1 açıldı."),
+    (re.compile(r"^Typed into (.+?)\.$"), r"\1 alanına yazdım."),
+    (re.compile(r"^Pressed (.+?)\.?$"), r"\1 tuşlarına bastım."),
+    (re.compile(r"^Clicked “(.+?)” in (.+?)\.$"), r"\2 içinde “\1” öğesine tıkladım."),
+)
+_TR_FAIL = {
+    "slow": (
+        "Model zamanında cevap vermedi. Yerel model ilk seferde yavaş olabilir; "
+        "tekrar dener misin?"
+    ),
+    "bad": (
+        "Model bu isteği kabul etmedi; ekrandaki bilgi modelin hafızasına "
+        "sığmamış olabilir. "
+        "Mertixtan.exe'de 'Kur / Güncelle'ye basıp tekrar dener misin?"
+    ),
+}
+
+
+def _turkish() -> bool:
+    return os.environ.get("ULTRON_LANG", "").lower().startswith("tr")
+
+
+def _say(text: str) -> str:
+    """Pilot's fixed English lines in Turkish (ULTRON_LANG=tr); anything else as is."""
+    if not _turkish():
+        return text
+    if text in _TR_SAY:
+        return _TR_SAY[text]
+    for pat, rep in _TR_PATTERNS:
+        if pat.match(text):
+            return pat.sub(rep, text)
+    return text
+
+
+def _fail_say(exc: BaseException) -> str:
+    from ultron.server import ultron_brain as b
+
+    kind = b._fail_kind(exc)
+    if not _turkish():
+        return "Pilot mode hit a problem talking to my brain. Try again in a moment."
+    b._LAST_FAIL["why"] = kind
+    return _TR_FAIL.get(kind) or b.fail_text()
+
+
 def _cursor_pos() -> tuple[int, int]:
     pt = (ctypes.c_long * 2)()
     ctypes.windll.user32.GetCursorPos(pt)
@@ -168,10 +232,10 @@ def _cursor_pos() -> tuple[int, int]:
 def set_on(on: bool) -> str:
     STATE.update(on=on, at=time.time(), status="ready" if on else "")
     if on:
-        return (
+        return _say(
             "Pilot mode on. Tell me what to do on your PC. Press Esc twice to stop me."
         )
-    return "Pilot mode off."
+    return _say("Pilot mode off.")
 
 
 def active() -> bool:
@@ -365,7 +429,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
             ' type "[PASSWORD]".',
         )
     if not _RUN.acquire(blocking=False):
-        yield "I'm already driving. Press Esc twice to stop me first."
+        yield _say("I'm already driving. Press Esc twice to stop me first.")
         return
     stop = _Stop()
     STATE.update(step=0, since=time.time(), took=0.0)
@@ -391,6 +455,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
     linger = 2.5  # how long the cursor's last chip stays
 
     def finish(text: str, state: str) -> str:
+        text = _say(text)
         _status(state)
         _cursor(
             state=state if state != "waiting for your yes" else "confirm",
@@ -504,10 +569,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915 
     except Exception as exc:
         logger.warning("Pilot run failed: %s", exc)
         _cursor(state="error")
-        yield finish(
-            "Pilot mode hit a problem talking to my brain. Try again in a moment.",
-            "error",
-        )
+        yield finish(_fail_say(exc), "error")
     finally:
         desktop_control.GLIDE = False
         stop.close()
