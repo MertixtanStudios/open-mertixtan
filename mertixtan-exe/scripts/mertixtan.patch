@@ -394,7 +394,7 @@ index 68d00d9..7e50684 100644
    core.addColorStop(1, `${col}00`);
    g.globalAlpha = 0.9;
 diff --git a/frontend/src/pages/UltronPage.tsx b/frontend/src/pages/UltronPage.tsx
-index a984288..06436f9 100644
+index a984288..292beb9 100644
 --- a/frontend/src/pages/UltronPage.tsx
 +++ b/frontend/src/pages/UltronPage.tsx
 @@ -7,11 +7,9 @@ import { checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn,
@@ -468,16 +468,18 @@ index a984288..06436f9 100644
    orb: 'neural',
  };
  
-@@ -125,6 +128,8 @@ function loadSettings(): Settings {
+@@ -125,6 +128,10 @@ function loadSettings(): Settings {
      const saved = JSON.parse(localStorage.getItem('ultron.settings') || '{}');
      // Ultron -> Ultron: move old saved settings onto Ultron's voice and colour once.
      if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
 +    // Open Mertixtan: blue and Turkish once; both can be changed back in Settings.
 +    if (saved.mertixtan !== 1) Object.assign(saved, { mertixtan: 1, accent: 'mertixtan', lang: 'tr-TR' });
++    // Open Mertixtan: the model is chosen in Mertixtan.exe (Gemini, Groq, MIMO...), always through the brain.
++    saved.model = 'ultron-free';
      // An older build saved the humanoid as an orb style; it is a separate look now.
      if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
      return { ...DEFAULTS, ...saved };
-@@ -139,15 +144,17 @@ function systemPrompt(s: Settings): string {
+@@ -139,15 +146,17 @@ function systemPrompt(s: Settings): string {
        ? 'Reply in one to three short spoken sentences.'
        : 'Reply thoroughly but conversationally, in short spoken sentences.';
    const language =
@@ -498,7 +500,7 @@ index a984288..06436f9 100644
      // Without this it gave that line to every question about OmniRoute, models or speed.
      'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
      'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
-@@ -164,13 +171,14 @@ function cleanForSpeech(text: string, creator = ''): string {
+@@ -164,13 +173,14 @@ function cleanForSpeech(text: string, creator = ''): string {
      .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
      // ponytail: Nemotron ignores persona prompts (verified against NVIDIA's API
      // directly), so rename it in the output. Swap models if this ever leaks.
@@ -515,7 +517,7 @@ index a984288..06436f9 100644
      .replace(/[*_#`>~]/g, '')
      .replace(/\[(.*?)\]\(.*?\)/g, '$1')
      .replace(/\s+/g, ' ')
-@@ -249,24 +257,36 @@ export function UltronPage() {
+@@ -249,24 +259,36 @@ export function UltronPage() {
      onPhone() || localStorage.getItem('ultron.toured') ? null : 0,
    );
    const tourRef = useRef(tour);
@@ -567,7 +569,7 @@ index a984288..06436f9 100644
    // Pilot mode: Ultron drives the PC; the server owns it, so this only mirrors and switches it.
    const [pilot, setPilot] = useState('');
    const togglePilot = () =>
-@@ -313,17 +333,6 @@ export function UltronPage() {
+@@ -313,17 +335,6 @@ export function UltronPage() {
    const [link, setLinkState] = useState<'pc' | 'synced' | 'standalone'>(onPhone() ? 'standalone' : 'pc');
    const [phoneLink, setPhoneLink] = useState<PhoneLink>(loadLink);
    const [pairing, setPairing] = useState<{ key: string; address: string | null } | null>(null);
@@ -585,7 +587,7 @@ index a984288..06436f9 100644
    const relink = useCallback(async () => {
      const ok = await checkLink();
      if (onPhone()) setLinkState(ok ? 'synced' : 'standalone');
-@@ -776,9 +785,15 @@ export function UltronPage() {
+@@ -776,9 +787,15 @@ export function UltronPage() {
          // Android's WebView has no speechSynthesis: the phone's own voice instead.
          if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang).catch(() => undefined).then(resolve);
          const u = new SpeechSynthesisUtterance(text);
@@ -602,7 +604,7 @@ index a984288..06436f9 100644
          u.rate = s.rate;
          u.onend = u.onerror = () => resolve();
          speechSynthesis.speak(u);
-@@ -835,7 +850,7 @@ export function UltronPage() {
+@@ -835,7 +852,7 @@ export function UltronPage() {
        // Nemotron otherwise falls back to "I'm a model trained by NVIDIA".
        const persona = [
          { role: 'user', content: 'Who are you, and are you Nemotron or made by NVIDIA?' },
@@ -611,7 +613,7 @@ index a984288..06436f9 100644
        ];
        const messages = [{ role: 'system', content: systemPrompt(s) }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
  
-@@ -1069,11 +1084,11 @@ export function UltronPage() {
+@@ -1069,11 +1086,11 @@ export function UltronPage() {
        if (said.length < 2 || /^(thank you\.?|you\.?|bye\.?|\.+)$/i.test(said)) return ignore('sounded like noise');
        if (settingsRef.current.wakeWord) {
          // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
@@ -625,7 +627,7 @@ index a984288..06436f9 100644
          if (!awake) orbBeat('wakeAt');
          said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
        }
-@@ -1361,16 +1376,17 @@ export function UltronPage() {
+@@ -1361,16 +1378,17 @@ export function UltronPage() {
    // ------------------------------------------------------------------- view
    const accent = ACCENTS[settings.accent].c;
    const listening = (!!streamRef.current || phoneEarsRef.current) && phase !== 'idle';
@@ -649,7 +651,7 @@ index a984288..06436f9 100644
    }[phase];
  
    return (
-@@ -1384,9 +1400,14 @@ export function UltronPage() {
+@@ -1384,9 +1402,14 @@ export function UltronPage() {
            onFloat={setVisionFloat}
            miniRef={visionMini}
            busy={phase === 'thinking' || phase === 'speaking'}
@@ -667,7 +669,7 @@ index a984288..06436f9 100644
            }}
          />
        )}
-@@ -1404,7 +1425,7 @@ export function UltronPage() {
+@@ -1404,7 +1427,7 @@ export function UltronPage() {
        )}
        {look === 'humanoid' && (
          <div className="jv-humanoid" aria-hidden>
@@ -676,7 +678,7 @@ index a984288..06436f9 100644
              // its own opaque origin: code it loads from the CDN can never call Ultron's API
              sandbox="allow-scripts" />
          </div>
-@@ -1413,19 +1434,19 @@ export function UltronPage() {
+@@ -1413,19 +1436,19 @@ export function UltronPage() {
        <div className="jv-grid" aria-hidden />
        {/* Credit on every launch and in every screen recording */}
        <div className="jv-splash" aria-hidden>
@@ -702,7 +704,7 @@ index a984288..06436f9 100644
            </a>
          </div>
          <div className="jv-top-right">
-@@ -1438,11 +1459,11 @@ export function UltronPage() {
+@@ -1438,11 +1461,11 @@ export function UltronPage() {
              onClick={() => setVision((v) => !v)}
              aria-label={vision ? 'Exit vision mode' : 'Vision mode'}
              aria-pressed={vision}
@@ -716,7 +718,7 @@ index a984288..06436f9 100644
              <History size={18} />
            </button>
            <button className="jv-icon" onClick={() => setShowSettings(true)} aria-label="Settings">
-@@ -1464,16 +1485,16 @@ export function UltronPage() {
+@@ -1464,16 +1487,16 @@ export function UltronPage() {
        <main className="jv-stage">
          <aside className={`jv-panel jv-log ${folded.log ? 'jv-folded' : ''}`} aria-label="Transcript">
            <button className="jv-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
@@ -736,7 +738,7 @@ index a984288..06436f9 100644
                  {l.text || <span className="jv-dots" aria-label="thinking">···</span>}
                </p>
              ))}
-@@ -1502,16 +1523,16 @@ export function UltronPage() {
+@@ -1502,16 +1525,16 @@ export function UltronPage() {
            </div>
            <div className="jv-mode-pills">
              <button className={`jv-vis-pill ${vision ? 'jv-on' : ''}`} onClick={() => setVision((v) => !v)} aria-pressed={vision}>
@@ -756,7 +758,7 @@ index a984288..06436f9 100644
                </button>
              )}
            </div>
-@@ -1521,7 +1542,7 @@ export function UltronPage() {
+@@ -1521,7 +1544,7 @@ export function UltronPage() {
          <div className="jv-right">
          <aside className={`jv-panel jv-sys ${folded.sys ? 'jv-folded' : ''}`} aria-label="System status">
            <button className="jv-fold" onClick={() => fold('sys')} aria-expanded={!folded.sys}>
@@ -765,7 +767,15 @@ index a984288..06436f9 100644
              {folded.sys && stats && (
                <span className="jv-sum jv-sum-meters">
                  <Meter mini label="CPU" pct={stats.cpu} />
-@@ -1560,7 +1581,7 @@ export function UltronPage() {
+@@ -1553,14 +1576,14 @@ export function UltronPage() {
+           )}
+           <dl>
+             <dt>Model</dt>
+-            <dd title={stats?.model}>{stats?.model ? stats.model.split('/').pop() : settings.model === 'ultron-free' ? 'Cloud · auto-fallback' : 'Local only'}</dd>
++            <dd title={stats?.model}>{stats?.model ? stats.model.split('/').pop() : settings.lang === 'tr-TR' ? 'Mertixtan.exe ayarı' : 'Set in Mertixtan.exe'}</dd>
+             {stats?.gpu && <><dt>Graphics</dt><dd>{stats.gpu.name}</dd></>}
+             <dt>Speed</dt>
+             <dd>{!stats ? 'connecting…' : stats.reply_ms ? `${(stats.reply_ms / 1000).toFixed(1)} s to first word` : 'no reply yet'}</dd>
              <dt>Ears</dt>
              <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
              <dt>Voice</dt>
@@ -774,7 +784,7 @@ index a984288..06436f9 100644
              <dt>Uptime</dt>
              <dd>{stats ? uptime(stats.uptime_s) : 'connecting…'}</dd>
            </dl>
-@@ -1568,7 +1589,7 @@ export function UltronPage() {
+@@ -1568,7 +1591,7 @@ export function UltronPage() {
            </div>
          </aside>
  
@@ -783,7 +793,7 @@ index a984288..06436f9 100644
            <button className="jv-fold" onClick={() => fold('now')} aria-expanded={!folded.now}>
              <h2>Now</h2>
              <span className="jv-sum"><span className={`jv-pulse jv-pulse-${phase}`} />{statusText}</span>
-@@ -1585,7 +1606,7 @@ export function UltronPage() {
+@@ -1585,7 +1608,7 @@ export function UltronPage() {
                    <span title={a.result}>{a.result.replace(/^UNTRUSTED DATA from ([^:]+):.*/s, '$1')}</span>
                  </li>
                ))}
@@ -792,7 +802,7 @@ index a984288..06436f9 100644
              </ol>
            </div>
            </div>
-@@ -1657,8 +1678,8 @@ export function UltronPage() {
+@@ -1657,8 +1680,8 @@ export function UltronPage() {
          <button type="button" className={`jv-mic ${listening ? 'on' : ''}`} onClick={onCore} aria-label={listening ? 'Stop listening' : 'Start listening'}>
            {phase === 'speaking' || phase === 'thinking' ? <Square size={18} /> : listening ? <Mic size={20} /> : <MicOff size={20} />}
          </button>
@@ -803,7 +813,7 @@ index a984288..06436f9 100644
          <button type="submit" className="jv-icon" aria-label="Send" disabled={!draft.trim()}>
            <Send size={18} />
          </button>
-@@ -1673,7 +1694,7 @@ export function UltronPage() {
+@@ -1673,7 +1696,7 @@ export function UltronPage() {
                  <X size={18} />
                </button>
              </div>
@@ -812,7 +822,7 @@ index a984288..06436f9 100644
              {actions.length === 0 && <p className="jv-hint">Nothing yet.</p>}
              <ol>
                {actions.map((a, i) => (
-@@ -1696,68 +1717,43 @@ export function UltronPage() {
+@@ -1696,68 +1719,43 @@ export function UltronPage() {
        {tour !== null && <UltronTour key={tour} start={tour} onClose={closeTour} />}
        {support && tour === null && (
          <div className="jv-scrim jv-tour-scrim" onClick={closeSupport}>
@@ -903,7 +913,7 @@ index a984288..06436f9 100644
                </button>
              </p>
            </section>
-@@ -1765,7 +1761,7 @@ export function UltronPage() {
+@@ -1765,7 +1763,7 @@ export function UltronPage() {
        )}
        {showSettings && (
          <div className="jv-scrim" onClick={() => setShowSettings(false)}>
@@ -912,7 +922,23 @@ index a984288..06436f9 100644
              <div className="jv-drawer-head">
                <h2>Settings</h2>
                <button className="jv-icon" onClick={() => setShowSettings(false)} aria-label="Close settings">
-@@ -1827,14 +1823,15 @@ export function UltronPage() {
+@@ -1807,10 +1805,11 @@ export function UltronPage() {
+ 
+             <label>
+               Brain
+-              <select value={settings.model} onChange={(e) => update({ model: e.target.value as Settings['model'] })}>
+-                <option value="ultron-free">Cloud first (fast, free, auto-fallback)</option>
+-                <option value="qwen3.5:2b">Local only (private, slower)</option>
+-              </select>
++              <span style={{ color: 'var(--muted)', fontSize: 12, lineHeight: 1.4 }}>
++                {settings.lang === 'tr-TR'
++                  ? "Mertixtan.exe > 'Model ve API anahtarı' bölümünden seçilir (Gemini, Groq, MIMO, kendi sunucun)."
++                  : "Chosen in Mertixtan.exe > 'Model ve API anahtarı' (Gemini, Groq, MIMO, your own server)."}
++              </span>
+             </label>
+ 
+             <label>
+@@ -1827,14 +1826,15 @@ export function UltronPage() {
                  <option value="en-IN">English (India)</option>
                  <option value="en-GB">English (UK)</option>
                  <option value="en-US">English (US)</option>
@@ -930,7 +956,7 @@ index a984288..06436f9 100644
                  <option value="browser">Instant (browser neural voices)</option>
                  <option value="kokoro">Kokoro (local, ~3 s per sentence)</option>
                </select>
-@@ -1881,7 +1878,7 @@ export function UltronPage() {
+@@ -1881,7 +1881,7 @@ export function UltronPage() {
              </label>
  
              <label>
@@ -939,7 +965,7 @@ index a984288..06436f9 100644
                <input value={settings.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
              </label>
  
-@@ -1891,13 +1888,13 @@ export function UltronPage() {
+@@ -1891,13 +1891,13 @@ export function UltronPage() {
              </label>
  
              <label>
@@ -955,7 +981,7 @@ index a984288..06436f9 100644
              </label>
  
              <label>
-@@ -1907,9 +1904,135 @@ export function UltronPage() {
+@@ -1907,9 +1907,135 @@ export function UltronPage() {
  
              <label className="jv-check">
                <input type="checkbox" checked={settings.wakeWord} onChange={(e) => update({ wakeWord: e.target.checked })} />
@@ -1092,7 +1118,7 @@ index a984288..06436f9 100644
              <fieldset>
                <legend>Your voice</legend>
                <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(VOICE))}>
-@@ -1931,11 +2054,11 @@ export function UltronPage() {
+@@ -1931,11 +2057,11 @@ export function UltronPage() {
                <legend>Owner lock</legend>
                <label className="jv-check">
                  <input type="checkbox" checked={locked} onChange={(e) => toggleOwner(e.target.checked)} />
@@ -1107,7 +1133,7 @@ index a984288..06436f9 100644
                </p>
              </fieldset>
              <fieldset>
-@@ -1998,32 +2121,16 @@ export function UltronPage() {
+@@ -1998,32 +2124,16 @@ export function UltronPage() {
                )}
              </fieldset>
              <fieldset>
@@ -1150,7 +1176,7 @@ index a984288..06436f9 100644
              </fieldset>
              <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(0))}>
                Replay the setup tour
-@@ -2032,7 +2139,7 @@ export function UltronPage() {
+@@ -2032,7 +2142,7 @@ export function UltronPage() {
                Reset to defaults
              </button>
              <button className="jv-reset" onClick={() => (setShowSettings(false), setSupport(true))}>
@@ -1159,7 +1185,7 @@ index a984288..06436f9 100644
              </button>
            </aside>
          </div>
-@@ -2089,9 +2196,9 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
+@@ -2089,9 +2199,9 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
  }
  
  const CSS = `
@@ -1171,7 +1197,7 @@ index a984288..06436f9 100644
    font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
  .jv *{box-sizing:border-box}
  .jv-grid{position:absolute;inset:0;pointer-events:none;
-@@ -2148,7 +2255,7 @@ const CSS = `
+@@ -2148,7 +2258,7 @@ const CSS = `
  .jv-line{flex:none;margin:0;font-size:15px;line-height:1.55}
  .jv-line b{display:block;font:600 11px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
  .jv-ultron b{color:var(--acc)}
@@ -1180,7 +1206,7 @@ index a984288..06436f9 100644
  .jv-hint{margin:0;color:var(--muted);font-size:14px}
  .jv-dots{animation:jv-blink 1s steps(2) infinite}
  .jv-sys{flex:none}
-@@ -2198,7 +2305,7 @@ const CSS = `
+@@ -2198,7 +2308,7 @@ const CSS = `
  
  .jv-look-humanoid .jv-core-wrap{align-self:end;margin-bottom:6px}
  
@@ -1189,7 +1215,7 @@ index a984288..06436f9 100644
  .jv-top,.jv-stage,.jv-bar{z-index:1}
  .jv-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
  .jv-fold h2{margin:0!important}
-@@ -2305,6 +2412,13 @@ const CSS = `
+@@ -2305,6 +2415,13 @@ const CSS = `
  .jv-drawer input[type=range]{accent-color:var(--acc);height:28px}
  .jv-check{flex-direction:row!important;align-items:center;gap:12px!important;min-height:44px;color:var(--text)!important}
  .jv-check input{width:20px;height:20px;accent-color:var(--acc)}
@@ -1203,6 +1229,15 @@ index a984288..06436f9 100644
  .jv-swatches{display:flex;gap:12px}
  .jv-swatches button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;background:var(--sw);cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--sw) 50%,transparent)}
  .jv-swatches button.on{border-color:#fff}
+diff --git a/frontend/tsconfig.tsbuildinfo b/frontend/tsconfig.tsbuildinfo
+index 8ee4388..e6d5bb6 100644
+--- a/frontend/tsconfig.tsbuildinfo
++++ b/frontend/tsconfig.tsbuildinfo
+@@ -1 +1 @@
+-{"version":"7.0.2","root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/approvalbell.tsx","./src/components/commandpalette.tsx","./src/components/errorboundary.tsx","./src/components/inferencesourcesetup.test.tsx","./src/components/inferencesourcesetup.tsx","./src/components/layout.tsx","./src/components/optinmodal.test.tsx","./src/components/optinmodal.tsx","./src/components/setupscreen.tsx","./src/components/systempulse.tsx","./src/components/chat/audioplayer.tsx","./src/components/chat/chatarea.tsx","./src/components/chat/inputarea.tsx","./src/components/chat/messagebubble.test.tsx","./src/components/chat/messagebubble.tsx","./src/components/chat/micbutton.tsx","./src/components/chat/researchtimeline.tsx","./src/components/chat/speakmessagebutton.test.tsx","./src/components/chat/speakmessagebutton.tsx","./src/components/chat/streamingdots.tsx","./src/components/chat/systempanel.tsx","./src/components/chat/toolcallcard.tsx","./src/components/chat/xrayfooter.tsx","./src/components/dashboard/costcomparison.tsx","./src/components/dashboard/energydashboard.tsx","./src/components/dashboard/tracedebugger.tsx","./src/components/sidebar/conversationlist.tsx","./src/components/sidebar/sidebar.tsx","./src/components/setup/ingestdashboard.tsx","./src/components/setup/readyscreen.tsx","./src/components/setup/setupwizard.tsx","./src/components/setup/sourceconnectflow.tsx","./src/components/setup/sourcepicker.tsx","./src/components/ui/button.tsx","./src/components/ui/dialog.tsx","./src/components/ui/input.tsx","./src/components/ui/select.tsx","./src/components/ui/sonner.tsx","./src/components/ui/tooltip.tsx","./src/hooks/usespeech.ts","./src/hooks/usetts.ts","./src/lib/agent-schedule.test.ts","./src/lib/agent-schedule.ts","./src/lib/analytics-invitation.test.ts","./src/lib/analytics-invitation.ts","./src/lib/analytics.test.ts","./src/lib/analytics.ts","./src/lib/api.auth.test.ts","./src/lib/api.memory.test.ts","./src/lib/api.ts","./src/lib/chat-telemetry.test.ts","./src/lib/chat-telemetry.ts","./src/lib/connectors-api.auth.test.ts","./src/lib/connectors-api.ts","./src/lib/deep-link.ts","./src/lib/markdown-math.test.tsx","./src/lib/message-text.test.ts","./src/lib/message-text.ts","./src/lib/model-capabilities.test.ts","./src/lib/model-capabilities.ts","./src/lib/neuralsphere.ts","./src/lib/polyfills.test.ts","./src/lib/polyfills.ts","./src/lib/profanity.ts","./src/lib/rehype-citations.ts","./src/lib/sse.ts","./src/lib/store.models.test.ts","./src/lib/store.stream-ownership.test.ts","./src/lib/store.tool-call-repair.test.ts","./src/lib/store.ts","./src/lib/supabase.ts","./src/lib/timezone.test.ts","./src/lib/timezone.ts","./src/lib/tool-call.test.ts","./src/lib/tool-call.ts","./src/lib/tts.test.ts","./src/lib/tts.ts","./src/lib/useagentevents.test.ts","./src/lib/useagentevents.ts","./src/lib/utils.ts","./src/pages/agentspage.tsx","./src/pages/chatpage.tsx","./src/pages/dashboardpage.tsx","./src/pages/datasourcespage.lifecycle.test.tsx","./src/pages/datasourcespage.tsx","./src/pages/getstartedpage.tsx","./src/pages/logspage.tsx","./src/pages/settingspage.cloud-providers.test.tsx","./src/pages/settingspage.memory.test.tsx","./src/pages/settingspage.tsx","./src/pages/ultronpage.tsx","./src/types/connectors.ts","./src/types/index.ts"],"packageJsons":["./node_modules/@base-ui/react/package.json","./node_modules/@base-ui/utils/node_modules/reselect/package.json","./node_modules/@base-ui/utils/package.json","./node_modules/@floating-ui/core/package.json","./node_modules/@floating-ui/dom/package.json","./node_modules/@floating-ui/react-dom/package.json","./node_modules/@floating-ui/utils/dom/package.json","./node_modules/@floating-ui/utils/package.json","./node_modules/@reduxjs/toolkit/package.json","./node_modules/@tauri-apps/api/package.json","./node_modules/@tauri-apps/plugin-dialog/package.json","./node_modules/@tauri-apps/plugin-process/package.json","./node_modules/@tauri-apps/plugin-updater/package.json","./node_modules/@types/chai/package.json","./node_modules/@types/d3-path/package.json","./node_modules/@types/d3-scale/package.json","./node_modules/@types/d3-shape/package.json","./node_modules/@types/d3-time/package.json","./node_modules/@types/deep-eql/package.json","./node_modules/@types/hast/package.json","./node_modules/@types/katex/package.json","./node_modules/@types/mdast/package.json","./node_modules/@types/react-dom/package.json","./node_modules/@types/react/package.json","./node_modules/@types/unist/package.json","./node_modules/@vitest/mocker/package.json","./node_modules/assertion-error/package.json","./node_modules/chai/package.json","./node_modules/class-variance-authority/package.json","./node_modules/clsx/package.json","./node_modules/cookie-es/package.json","./node_modules/csstype/package.json","./node_modules/d3-path/package.json","./node_modules/d3-scale/package.json","./node_modules/d3-shape/package.json","./node_modules/d3-time/package.json","./node_modules/decimal.js-light/package.json","./node_modules/expect-type/package.json","./node_modules/framer-motion/package.json","./node_modules/highlight.js/package.json","./node_modules/immer/package.json","./node_modules/jiti/package.json","./node_modules/katex/package.json","./node_modules/lowlight/package.json","./node_modules/lucide-react/package.json","./node_modules/markdown-table/package.json","./node_modules/mdast-util-from-markdown/package.json","./node_modules/mdast-util-gfm-footnote/package.json","./node_modules/mdast-util-gfm-table/package.json","./node_modules/mdast-util-gfm/package.json","./node_modules/mdast-util-math/package.json","./node_modules/mdast-util-to-hast/package.json","./node_modules/mdast-util-to-markdown/package.json","./node_modules/micromark-extension-gfm-footnote/package.json","./node_modules/micromark-extension-gfm-strikethrough/package.json","./node_modules/micromark-extension-gfm/package.json","./node_modules/micromark-util-types/package.json","./node_modules/motion-dom/package.json","./node_modules/motion-utils/package.json","./node_modules/motion/package.json","./node_modules/motion/react/package.json","./node_modules/react-dom/package.json","./node_modules/react-is/package.json","./node_modules/react-markdown/package.json","./node_modules/react-redux/package.json","./node_modules/react-router/package.json","./node_modules/react/package.json","./node_modules/recharts/package.json","./node_modules/redux-thunk/package.json","./node_modules/redux/package.json","./node_modules/rehype-highlight/package.json","./node_modules/rehype-katex/package.json","./node_modules/remark-gfm/package.json","./node_modules/remark-math/package.json","./node_modules/remark-rehype/package.json","./node_modules/reselect/package.json","./node_modules/sonner/package.json","./node_modules/tailwind-merge/package.json","./node_modules/terser/package.json","./node_modules/tinybench/package.json","./node_modules/trough/package.json","./node_modules/unified/package.json","./node_modules/use-sync-external-store/package.json","./node_modules/vfile-message/package.json","./node_modules/vfile/package.json","./node_modules/victory-vendor/package.json","./node_modules/vite/package.json","./node_modules/vitest/package.json","./node_modules/zustand/package.json","./package.json"],"missingPackageJsons":["./node_modules/@base-ui/react/accordion/header/package.json","./node_modules/@base-ui/react/accordion/item/package.json","./node_modules/@base-ui/react/accordion/package.json","./node_modules/@base-ui/react/accordion/panel/package.json","./node_modules/@base-ui/react/accordion/root/package.json","./node_modules/@base-ui/react/accordion/trigger/package.json","./node_modules/@base-ui/react/alert-dialog/package.json","./node_modules/@base-ui/react/alert-dialog/root/package.json","./node_modules/@base-ui/react/alert-dialog/trigger/package.json","./node_modules/@base-ui/react/autocomplete/clear/package.json","./node_modules/@base-ui/react/autocomplete/input-group/package.json","./node_modules/@base-ui/react/autocomplete/item/package.json","./node_modules/@base-ui/react/autocomplete/package.json","./node_modules/@base-ui/react/autocomplete/root/package.json","./node_modules/@base-ui/react/autocomplete/separator/package.json","./node_modules/@base-ui/react/autocomplete/trigger/package.json","./node_modules/@base-ui/react/autocomplete/value/package.json","./node_modules/@base-ui/react/avatar/fallback/package.json","./node_modules/@base-ui/react/avatar/image/package.json","./node_modules/@base-ui/react/avatar/package.json","./node_modules/@base-ui/react/avatar/root/package.json","./node_modules/@base-ui/react/button/package.json","./node_modules/@base-ui/react/checkbox-group/package.json","./node_modules/@base-ui/react/checkbox/indicator/package.json","./node_modules/@base-ui/react/checkbox/package.json","./node_modules/@base-ui/react/checkbox/root/package.json","./node_modules/@base-ui/react/collapsible/package.json","./node_modules/@base-ui/react/collapsible/panel/package.json","./node_modules/@base-ui/react/collapsible/root/package.json","./node_modules/@base-ui/react/collapsible/trigger/package.json","./node_modules/@base-ui/react/combobox/arrow/package.json","./node_modules/@base-ui/react/combobox/backdrop/package.json","./node_modules/@base-ui/react/combobox/chip-remove/package.json","./node_modules/@base-ui/react/combobox/chip/package.json","./node_modules/@base-ui/react/combobox/chips/package.json","./node_modules/@base-ui/react/combobox/clear/package.json","./node_modules/@base-ui/react/combobox/collection/package.json","./node_modules/@base-ui/react/combobox/empty/package.json","./node_modules/@base-ui/react/combobox/group-label/package.json","./node_modules/@base-ui/react/combobox/group/package.json","./node_modules/@base-ui/react/combobox/icon/package.json","./node_modules/@base-ui/react/combobox/input-group/package.json","./node_modules/@base-ui/react/combobox/input/package.json","./node_modules/@base-ui/react/combobox/item-indicator/package.json","./node_modules/@base-ui/react/combobox/item/package.json","./node_modules/@base-ui/react/combobox/items/package.json","./node_modules/@base-ui/react/combobox/label/package.json","./node_modules/@base-ui/react/combobox/list/package.json","./node_modules/@base-ui/react/combobox/package.json","./node_modules/@base-ui/react/combobox/popup/package.json","./node_modules/@base-ui/react/combobox/portal/package.json","./node_modules/@base-ui/react/combobox/positioner/package.json","./node_modules/@base-ui/react/combobox/root/package.json","./node_modules/@base-ui/react/combobox/root/utils/package.json","./node_modules/@base-ui/react/combobox/row/package.json","./node_modules/@base-ui/react/combobox/separator/package.json","./node_modules/@base-ui/react/combobox/status/package.json","./node_modules/@base-ui/react/combobox/trigger/package.json","./node_modules/@base-ui/react/combobox/value/package.json","./node_modules/@base-ui/react/context-menu/package.json","./node_modules/@base-ui/react/context-menu/positioner/package.json","./node_modules/@base-ui/react/context-menu/root/package.json","./node_modules/@base-ui/react/context-menu/trigger/package.json","./node_modules/@base-ui/react/csp-provider/package.json","./node_modules/@base-ui/react/dialog/backdrop/package.json","./node_modules/@base-ui/react/dialog/close/package.json","./node_modules/@base-ui/react/dialog/description/package.json","./node_modules/@base-ui/react/dialog/package.json","./node_modules/@base-ui/react/dialog/popup/package.json","./node_modules/@base-ui/react/dialog/portal/package.json","./node_modules/@base-ui/react/dialog/root/package.json","./node_modules/@base-ui/react/dialog/store/package.json","./node_modules/@base-ui/react/dialog/title/package.json","./node_modules/@base-ui/react/dialog/trigger/package.json","./node_modules/@base-ui/react/dialog/viewport/package.json","./node_modules/@base-ui/react/direction-provider/package.json","./node_modules/@base-ui/react/drawer/backdrop/package.json","./node_modules/@base-ui/react/drawer/close/package.json","./node_modules/@base-ui/react/drawer/content/package.json","./node_modules/@base-ui/react/drawer/description/package.json","./node_modules/@base-ui/react/drawer/indent-background/package.json","./node_modules/@base-ui/react/drawer/indent/package.json","./node_modules/@base-ui/react/drawer/package.json","./node_modules/@base-ui/react/drawer/popup/package.json","./node_modules/@base-ui/react/drawer/portal/package.json","./node_modules/@base-ui/react/drawer/provider/package.json","./node_modules/@base-ui/react/drawer/root/package.json","./node_modules/@base-ui/react/drawer/swipe-area/package.json","./node_modules/@base-ui/react/drawer/title/package.json","./node_modules/@base-ui/react/drawer/trigger/package.json","./node_modules/@base-ui/react/drawer/viewport/package.json","./node_modules/@base-ui/react/drawer/virtual-keyboard-provider/package.json","./node_modules/@base-ui/react/field/control/package.json","./node_modules/@base-ui/react/field/description/package.json","./node_modules/@base-ui/react/field/error/package.json","./node_modules/@base-ui/react/field/item/package.json","./node_modules/@base-ui/react/field/label/package.json","./node_modules/@base-ui/react/field/package.json","./node_modules/@base-ui/react/field/root/package.json","./node_modules/@base-ui/react/field/validity/package.json","./node_modules/@base-ui/react/fieldset/legend/package.json","./node_modules/@base-ui/react/fieldset/package.json","./node_modules/@base-ui/react/fieldset/root/package.json","./node_modules/@base-ui/react/filter-dropdown/clear/package.json","./node_modules/@base-ui/react/filter-dropdown/empty/package.json","./node_modules/@base-ui/react/filter-dropdown/input/package.json","./node_modules/@base-ui/react/filter-dropdown/package.json","./node_modules/@base-ui/react/filter-dropdown/root/package.json","./node_modules/@base-ui/react/floating-ui-react/components/package.json","./node_modules/@base-ui/react/floating-ui-react/hooks/package.json","./node_modules/@base-ui/react/floating-ui-react/package.json","./node_modules/@base-ui/react/floating-ui-react/utils/package.json","./node_modules/@base-ui/react/form/package.json","./node_modules/@base-ui/react/input/package.json","./node_modules/@base-ui/react/internals/direction-context/package.json","./node_modules/@base-ui/react/internals/form-context/package.json","./node_modules/@base-ui/react/internals/package.json","./node_modules/@base-ui/react/menu/arrow/package.json","./node_modules/@base-ui/react/menu/backdrop/package.json","./node_modules/@base-ui/react/menu/checkbox-item-indicator/package.json","./node_modules/@base-ui/react/menu/checkbox-item/package.json","./node_modules/@base-ui/react/menu/clear/package.json","./node_modules/@base-ui/react/menu/empty/package.json","./node_modules/@base-ui/react/menu/filter-provider/package.json","./node_modules/@base-ui/react/menu/group-label/package.json","./node_modules/@base-ui/react/menu/group/package.json","./node_modules/@base-ui/react/menu/input/package.json","./node_modules/@base-ui/react/menu/item/package.json","./node_modules/@base-ui/react/menu/link-item/package.json","./node_modules/@base-ui/react/menu/list/package.json","./node_modules/@base-ui/react/menu/package.json","./node_modules/@base-ui/react/menu/popup/package.json","./node_modules/@base-ui/react/menu/portal/package.json","./node_modules/@base-ui/react/menu/positioner/package.json","./node_modules/@base-ui/react/menu/radio-group/package.json","./node_modules/@base-ui/react/menu/radio-item-indicator/package.json","./node_modules/@base-ui/react/menu/radio-item/package.json","./node_modules/@base-ui/react/menu/root/package.json","./node_modules/@base-ui/react/menu/store/package.json","./node_modules/@base-ui/react/menu/submenu-root/package.json","./node_modules/@base-ui/react/menu/submenu-trigger/package.json","./node_modules/@base-ui/react/menu/trigger/package.json","./node_modules/@base-ui/react/menu/viewport/package.json","./node_modules/@base-ui/react/menubar/package.json","./node_modules/@base-ui/react/merge-props/package.json","./node_modules/@base-ui/react/meter/indicator/package.json","./node_modules/@base-ui/react/meter/label/package.json","./node_modules/@base-ui/react/meter/package.json","./node_modules/@base-ui/react/meter/root/package.json","./node_modules/@base-ui/react/meter/track/package.json","./node_modules/@base-ui/react/meter/value/package.json","./node_modules/@base-ui/react/navigation-menu/arrow/package.json","./node_modules/@base-ui/react/navigation-menu/backdrop/package.json","./node_modules/@base-ui/react/navigation-menu/content/package.json","./node_modules/@base-ui/react/navigation-menu/icon/package.json","./node_modules/@base-ui/react/navigation-menu/item/package.json","./node_modules/@base-ui/react/navigation-menu/link/package.json","./node_modules/@base-ui/react/navigation-menu/list/package.json","./node_modules/@base-ui/react/navigation-menu/package.json","./node_modules/@base-ui/react/navigation-menu/popup/package.json","./node_modules/@base-ui/react/navigation-menu/portal/package.json","./node_modules/@base-ui/react/navigation-menu/positioner/package.json","./node_modules/@base-ui/react/navigation-menu/root/package.json","./node_modules/@base-ui/react/navigation-menu/trigger/package.json","./node_modules/@base-ui/react/navigation-menu/viewport/package.json","./node_modules/@base-ui/react/number-field/decrement/package.json","./node_modules/@base-ui/react/number-field/group/package.json","./node_modules/@base-ui/react/number-field/increment/package.json","./node_modules/@base-ui/react/number-field/input/package.json","./node_modules/@base-ui/react/number-field/package.json","./node_modules/@base-ui/react/number-field/root/package.json","./node_modules/@base-ui/react/number-field/scrub-area-cursor/package.json","./node_modules/@base-ui/react/number-field/scrub-area/package.json","./node_modules/@base-ui/react/number-field/utils/package.json","./node_modules/@base-ui/react/otp-field/input/package.json","./node_modules/@base-ui/react/otp-field/package.json","./node_modules/@base-ui/react/otp-field/root/package.json","./node_modules/@base-ui/react/otp-field/utils/package.json","./node_modules/@base-ui/react/popover/arrow/package.json","./node_modules/@base-ui/react/popover/backdrop/package.json","./node_modules/@base-ui/react/popover/close/package.json","./node_modules/@base-ui/react/popover/description/package.json","./node_modules/@base-ui/react/popover/package.json","./node_modules/@base-ui/react/popover/popup/package.json","./node_modules/@base-ui/react/popover/portal/package.json","./node_modules/@base-ui/react/popover/positioner/package.json","./node_modules/@base-ui/react/popover/root/package.json","./node_modules/@base-ui/react/popover/store/package.json","./node_modules/@base-ui/react/popover/title/package.json","./node_modules/@base-ui/react/popover/trigger/package.json","./node_modules/@base-ui/react/popover/viewport/package.json","./node_modules/@base-ui/react/preview-card/arrow/package.json","./node_modules/@base-ui/react/preview-card/backdrop/package.json","./node_modules/@base-ui/react/preview-card/package.json","./node_modules/@base-ui/react/preview-card/popup/package.json","./node_modules/@base-ui/react/preview-card/portal/package.json","./node_modules/@base-ui/react/preview-card/positioner/package.json","./node_modules/@base-ui/react/preview-card/root/package.json","./node_modules/@base-ui/react/preview-card/store/package.json","./node_modules/@base-ui/react/preview-card/trigger/package.json","./node_modules/@base-ui/react/preview-card/viewport/package.json","./node_modules/@base-ui/react/progress/indicator/package.json","./node_modules/@base-ui/react/progress/label/package.json","./node_modules/@base-ui/react/progress/package.json","./node_modules/@base-ui/react/progress/root/package.json","./node_modules/@base-ui/react/progress/track/package.json","./node_modules/@base-ui/react/progress/value/package.json","./node_modules/@base-ui/react/radio-group/package.json","./node_modules/@base-ui/react/radio/indicator/package.json","./node_modules/@base-ui/react/radio/package.json","./node_modules/@base-ui/react/radio/root/package.json","./node_modules/@base-ui/react/scroll-area/content/package.json","./node_modules/@base-ui/react/scroll-area/corner/package.json","./node_modules/@base-ui/react/scroll-area/package.json","./node_modules/@base-ui/react/scroll-area/root/package.json","./node_modules/@base-ui/react/scroll-area/scrollbar/package.json","./node_modules/@base-ui/react/scroll-area/thumb/package.json","./node_modules/@base-ui/react/scroll-area/viewport/package.json","./node_modules/@base-ui/react/select/arrow/package.json","./node_modules/@base-ui/react/select/backdrop/package.json","./node_modules/@base-ui/react/select/group-label/package.json","./node_modules/@base-ui/react/select/group/package.json","./node_modules/@base-ui/react/select/icon/package.json","./node_modules/@base-ui/react/select/item-indicator/package.json","./node_modules/@base-ui/react/select/item-text/package.json","./node_modules/@base-ui/react/select/item/package.json","./node_modules/@base-ui/react/select/label/package.json","./node_modules/@base-ui/react/select/list/package.json","./node_modules/@base-ui/react/select/package.json","./node_modules/@base-ui/react/select/popup/package.json","./node_modules/@base-ui/react/select/portal/package.json","./node_modules/@base-ui/react/select/positioner/package.json","./node_modules/@base-ui/react/select/root/package.json","./node_modules/@base-ui/react/select/scroll-down-arrow/package.json","./node_modules/@base-ui/react/select/scroll-up-arrow/package.json","./node_modules/@base-ui/react/select/separator/package.json","./node_modules/@base-ui/react/select/trigger/package.json","./node_modules/@base-ui/react/select/value/package.json","./node_modules/@base-ui/react/separator/package.json","./node_modules/@base-ui/react/slider/control/package.json","./node_modules/@base-ui/react/slider/indicator/package.json","./node_modules/@base-ui/react/slider/label/package.json","./node_modules/@base-ui/react/slider/package.json","./node_modules/@base-ui/react/slider/root/package.json","./node_modules/@base-ui/react/slider/thumb/package.json","./node_modules/@base-ui/react/slider/track/package.json","./node_modules/@base-ui/react/slider/value/package.json","./node_modules/@base-ui/react/switch/package.json","./node_modules/@base-ui/react/switch/root/package.json","./node_modules/@base-ui/react/switch/thumb/package.json","./node_modules/@base-ui/react/tabs/indicator/package.json","./node_modules/@base-ui/react/tabs/list/package.json","./node_modules/@base-ui/react/tabs/package.json","./node_modules/@base-ui/react/tabs/panel/package.json","./node_modules/@base-ui/react/tabs/root/package.json","./node_modules/@base-ui/react/tabs/tab/package.json","./node_modules/@base-ui/react/toast/action/package.json","./node_modules/@base-ui/react/toast/arrow/package.json","./node_modules/@base-ui/react/toast/close/package.json","./node_modules/@base-ui/react/toast/content/package.json","./node_modules/@base-ui/react/toast/description/package.json","./node_modules/@base-ui/react/toast/package.json","./node_modules/@base-ui/react/toast/portal/package.json","./node_modules/@base-ui/react/toast/positioner/package.json","./node_modules/@base-ui/react/toast/provider/package.json","./node_modules/@base-ui/react/toast/root/package.json","./node_modules/@base-ui/react/toast/title/package.json","./node_modules/@base-ui/react/toast/viewport/package.json","./node_modules/@base-ui/react/toggle-group/package.json","./node_modules/@base-ui/react/toggle/package.json","./node_modules/@base-ui/react/toolbar/button/package.json","./node_modules/@base-ui/react/toolbar/group/package.json","./node_modules/@base-ui/react/toolbar/input/package.json","./node_modules/@base-ui/react/toolbar/link/package.json","./node_modules/@base-ui/react/toolbar/package.json","./node_modules/@base-ui/react/toolbar/root/package.json","./node_modules/@base-ui/react/toolbar/separator/package.json","./node_modules/@base-ui/react/tooltip/arrow/package.json","./node_modules/@base-ui/react/tooltip/package.json","./node_modules/@base-ui/react/tooltip/popup/package.json","./node_modules/@base-ui/react/tooltip/portal/package.json","./node_modules/@base-ui/react/tooltip/positioner/package.json","./node_modules/@base-ui/react/tooltip/provider/package.json","./node_modules/@base-ui/react/tooltip/root/package.json","./node_modules/@base-ui/react/tooltip/store/package.json","./node_modules/@base-ui/react/tooltip/trigger/package.json","./node_modules/@base-ui/react/tooltip/viewport/package.json","./node_modules/@base-ui/react/types/package.json","./node_modules/@base-ui/react/use-render/package.json","./node_modules/@base-ui/react/utils/package.json","./node_modules/@base-ui/react/utils/popups/package.json","./node_modules/@base-ui/utils/empty/package.json","./node_modules/@base-ui/utils/node_modules/react/package.json","./node_modules/@base-ui/utils/node_modules/reselect/dist/package.json","./node_modules/@base-ui/utils/shadowDom/package.json","./node_modules/@base-ui/utils/store/package.json","./node_modules/@base-ui/utils/useEnhancedClickHandler/package.json","./node_modules/@base-ui/utils/useTimeout/package.json","./node_modules/@date-fns/tz/package.json","./node_modules/@edge-runtime/vm/package.json","./node_modules/@floating-ui/core/dist/package.json","./node_modules/@floating-ui/dom/dist/package.json","./node_modules/@floating-ui/react-dom/dist/package.json","./node_modules/@floating-ui/utils/dist/package.json","./node_modules/@opentelemetry/api/package.json","./node_modules/@reduxjs/toolkit/dist/package.json","./node_modules/@tauri-apps/api/core/package.json","./node_modules/@tauri-apps/plugin-dialog/dist-js/package.json","./node_modules/@tauri-apps/plugin-process/dist-js/package.json","./node_modules/@tauri-apps/plugin-updater/dist-js/package.json","./node_modules/@types/highlight.js/package.json","./node_modules/@types/highlight.js/private/package.json","./node_modules/@types/katex/dist/katex.min.css/package.json","./node_modules/@types/node/package.json","./node_modules/@types/react-dom/client/package.json","./node_modules/@types/react-dom/server/package.json","./node_modules/@types/react/jsx-runtime/package.json","./node_modules/@types/vite/client/package.json","./node_modules/@vitejs/devtools/package.json","./node_modules/@vitest/browser-playwright/package.json","./node_modules/@vitest/browser-preview/package.json","./node_modules/@vitest/browser-webdriverio/package.json","./node_modules/@vitest/coverage-istanbul/package.json","./node_modules/@vitest/coverage-v8/package.json","./node_modules/@vitest/mocker/dist/package.json","./node_modules/@vitest/ui/package.json","./node_modules/class-variance-authority/dist/package.json","./node_modules/cookie-es/dist/package.json","./node_modules/date-fns/package.json","./node_modules/deep-eql/package.json","./node_modules/esbuild/package.json","./node_modules/expect-type/dist/package.json","./node_modules/framer-motion/dist/package.json","./node_modules/happy-dom/package.json","./node_modules/hast/package.json","./node_modules/highlight.js/private/package.json","./node_modules/highlight.js/types/package.json","./node_modules/immer/dist/package.json","./node_modules/jsdom/package.json","./node_modules/katex/dist/katex.min.css/package.json","./node_modules/katex/types/package.json","./node_modules/less/package.json","./node_modules/lowlight/lib/package.json","./node_modules/lucide-react/dist/package.json","./node_modules/mdast-util-from-markdown/lib/package.json","./node_modules/mdast-util-gfm-footnote/lib/package.json","./node_modules/mdast-util-gfm-table/lib/package.json","./node_modules/mdast-util-gfm/lib/package.json","./node_modules/mdast-util-math/lib/package.json","./node_modules/mdast-util-to-hast/lib/handlers/package.json","./node_modules/mdast-util-to-hast/lib/package.json","./node_modules/mdast-util-to-markdown/lib/handle/package.json","./node_modules/mdast-util-to-markdown/lib/package.json","./node_modules/mdast/package.json","./node_modules/micromark-extension-gfm-footnote/lib/package.json","./node_modules/micromark-extension-gfm-strikethrough/lib/package.json","./node_modules/motion-dom/dist/package.json","./node_modules/motion-utils/dist/package.json","./node_modules/motion/dist/package.json","./node_modules/msw/package.json","./node_modules/react-dom/client/package.json","./node_modules/react-dom/server/package.json","./node_modules/react-markdown/lib/package.json","./node_modules/react-router/dist/package.json","./node_modules/react-router/dist/production/lib/dom/package.json","./node_modules/react-router/dist/production/lib/dom/ssr/package.json","./node_modules/react-router/dist/production/lib/package.json","./node_modules/react-router/dist/production/lib/router/package.json","./node_modules/react-router/dist/production/lib/rsc/package.json","./node_modules/react-router/dist/production/lib/server-runtime/package.json","./node_modules/react-router/dist/production/lib/server-runtime/sessions/package.json","./node_modules/react-router/dist/production/lib/types/package.json","./node_modules/react-router/dist/production/package.json","./node_modules/react/jsx-runtime/package.json","./node_modules/recharts/types/animation/package.json","./node_modules/recharts/types/cartesian/package.json","./node_modules/recharts/types/chart/package.json","./node_modules/recharts/types/component/package.json","./node_modules/recharts/types/container/package.json","./node_modules/recharts/types/context/package.json","./node_modules/recharts/types/package.json","./node_modules/recharts/types/polar/package.json","./node_modules/recharts/types/shape/package.json","./node_modules/recharts/types/state/package.json","./node_modules/recharts/types/state/selectors/combiners/package.json","./node_modules/recharts/types/state/selectors/package.json","./node_modules/recharts/types/state/types/package.json","./node_modules/recharts/types/synchronisation/package.json","./node_modules/recharts/types/theme/package.json","./node_modules/recharts/types/util/package.json","./node_modules/recharts/types/util/payload/package.json","./node_modules/recharts/types/util/scale/package.json","./node_modules/recharts/types/util/stacks/package.json","./node_modules/recharts/types/zIndex/package.json","./node_modules/redux-thunk/dist/package.json","./node_modules/redux/dist/package.json","./node_modules/rehype-highlight/lib/package.json","./node_modules/rehype-katex/lib/package.json","./node_modules/remark-gfm/lib/package.json","./node_modules/remark-math/lib/package.json","./node_modules/remark-rehype/lib/package.json","./node_modules/reselect/dist/package.json","./node_modules/sass-embedded/package.json","./node_modules/sass/package.json","./node_modules/sonner/dist/package.json","./node_modules/stylus/package.json","./node_modules/sugarss/package.json","./node_modules/tailwind-merge/dist/package.json","./node_modules/tinybench/dist/package.json","./node_modules/trough/lib/package.json","./node_modules/tsx/package.json","./node_modules/unified/lib/package.json","./node_modules/unist/package.json","./node_modules/vfile-message/lib/package.json","./node_modules/vfile/lib/package.json","./node_modules/victory-vendor/d3-scale/package.json","./node_modules/victory-vendor/d3-shape/package.json","./node_modules/vite/client/package.json","./node_modules/vite/dist/node/chunks/package.json","./node_modules/vite/dist/node/package.json","./node_modules/vite/dist/package.json","./node_modules/vite/module-runner/package.json","./node_modules/vite/types/package.json","./node_modules/vitest/dist/chunks/package.json","./node_modules/vitest/dist/package.json","./node_modules/vitest/node_modules/@vitest/mocker/package.json","./node_modules/vitest/node_modules/chai/package.json","./node_modules/vitest/node_modules/expect-type/package.json","./node_modules/vitest/node_modules/tinybench/package.json","./node_modules/vitest/node_modules/vite/module-runner/package.json","./node_modules/vitest/node_modules/vite/package.json","./node_modules/yaml/package.json","./node_modules/zustand/esm/package.json"]}
+\ No newline at end of file
++{"version":"7.0.2","root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/ApprovalBell.tsx","./src/components/CommandPalette.tsx","./src/components/ErrorBoundary.tsx","./src/components/InferenceSourceSetup.test.tsx","./src/components/InferenceSourceSetup.tsx","./src/components/Layout.tsx","./src/components/OptInModal.test.tsx","./src/components/OptInModal.tsx","./src/components/SetupScreen.tsx","./src/components/SystemPulse.tsx","./src/components/UltronTour.tsx","./src/components/VisionMode.tsx","./src/components/Chat/AudioPlayer.tsx","./src/components/Chat/ChatArea.tsx","./src/components/Chat/InputArea.tsx","./src/components/Chat/MessageBubble.test.tsx","./src/components/Chat/MessageBubble.tsx","./src/components/Chat/MicButton.tsx","./src/components/Chat/ResearchTimeline.tsx","./src/components/Chat/SpeakMessageButton.test.tsx","./src/components/Chat/SpeakMessageButton.tsx","./src/components/Chat/StreamingDots.tsx","./src/components/Chat/SystemPanel.tsx","./src/components/Chat/ToolCallCard.tsx","./src/components/Chat/XRayFooter.tsx","./src/components/Dashboard/CostComparison.tsx","./src/components/Dashboard/EnergyDashboard.tsx","./src/components/Dashboard/TraceDebugger.tsx","./src/components/Sidebar/ConversationList.tsx","./src/components/Sidebar/Sidebar.tsx","./src/components/setup/IngestDashboard.tsx","./src/components/setup/ReadyScreen.tsx","./src/components/setup/SourceConnectFlow.tsx","./src/components/setup/SourcePicker.tsx","./src/components/ui/button.tsx","./src/components/ui/sonner.tsx","./src/hooks/useSpeech.ts","./src/hooks/useTts.ts","./src/lib/agent-schedule.test.ts","./src/lib/agent-schedule.ts","./src/lib/analytics-invitation.test.ts","./src/lib/analytics-invitation.ts","./src/lib/analytics.test.ts","./src/lib/analytics.ts","./src/lib/api.auth.test.ts","./src/lib/api.memory.test.ts","./src/lib/api.ts","./src/lib/chat-telemetry.test.ts","./src/lib/chat-telemetry.ts","./src/lib/connectors-api.auth.test.ts","./src/lib/connectors-api.ts","./src/lib/early.test.ts","./src/lib/early.ts","./src/lib/echo.test.ts","./src/lib/echo.ts","./src/lib/gestures.ts","./src/lib/license.test.ts","./src/lib/license.ts","./src/lib/markdown-math.test.tsx","./src/lib/message-text.test.ts","./src/lib/message-text.ts","./src/lib/model-capabilities.test.ts","./src/lib/model-capabilities.ts","./src/lib/neuralOrb.ts","./src/lib/neuralSphere.ts","./src/lib/orbStates.test.ts","./src/lib/orbStates.ts","./src/lib/phone.ts","./src/lib/polyfills.test.ts","./src/lib/polyfills.ts","./src/lib/profanity.ts","./src/lib/rehype-citations.ts","./src/lib/sse.ts","./src/lib/store.models.test.ts","./src/lib/store.stream-ownership.test.ts","./src/lib/store.tool-call-repair.test.ts","./src/lib/store.ts","./src/lib/supabase.ts","./src/lib/supportStats.test.ts","./src/lib/supportStats.ts","./src/lib/ticker.worker.ts","./src/lib/timezone.test.ts","./src/lib/timezone.ts","./src/lib/tool-call.test.ts","./src/lib/tool-call.ts","./src/lib/tts.test.ts","./src/lib/tts.ts","./src/lib/useAgentEvents.test.ts","./src/lib/useAgentEvents.ts","./src/lib/utils.ts","./src/lib/voiceCheck.test.ts","./src/lib/voiceCheck.ts","./src/pages/AgentsPage.tsx","./src/pages/ChatPage.tsx","./src/pages/DashboardPage.tsx","./src/pages/DataSourcesPage.lifecycle.test.tsx","./src/pages/DataSourcesPage.tsx","./src/pages/GetStartedPage.tsx","./src/pages/LogsPage.tsx","./src/pages/SettingsPage.cloud-providers.test.tsx","./src/pages/SettingsPage.memory.test.tsx","./src/pages/SettingsPage.tsx","./src/pages/UltronPage.tsx","./src/types/connectors.ts","./src/types/index.ts"],"packageJsons":["./node_modules/@base-ui/react/package.json","./node_modules/@reduxjs/toolkit/package.json","./node_modules/@tauri-apps/api/package.json","./node_modules/@tauri-apps/plugin-dialog/package.json","./node_modules/@tauri-apps/plugin-process/package.json","./node_modules/@tauri-apps/plugin-updater/package.json","./node_modules/@types/chai/package.json","./node_modules/@types/d3-path/package.json","./node_modules/@types/d3-scale/package.json","./node_modules/@types/d3-shape/package.json","./node_modules/@types/d3-time/package.json","./node_modules/@types/deep-eql/package.json","./node_modules/@types/hast/package.json","./node_modules/@types/katex/package.json","./node_modules/@types/mdast/package.json","./node_modules/@types/react-dom/package.json","./node_modules/@types/react/package.json","./node_modules/@types/unist/package.json","./node_modules/@vitest/mocker/package.json","./node_modules/assertion-error/package.json","./node_modules/chai/package.json","./node_modules/class-variance-authority/package.json","./node_modules/clsx/package.json","./node_modules/cookie-es/package.json","./node_modules/csstype/package.json","./node_modules/d3-path/package.json","./node_modules/d3-scale/package.json","./node_modules/d3-shape/package.json","./node_modules/d3-time/package.json","./node_modules/decimal.js-light/package.json","./node_modules/expect-type/package.json","./node_modules/framer-motion/package.json","./node_modules/highlight.js/package.json","./node_modules/immer/package.json","./node_modules/jiti/package.json","./node_modules/katex/package.json","./node_modules/lowlight/package.json","./node_modules/lucide-react/package.json","./node_modules/markdown-table/package.json","./node_modules/mdast-util-from-markdown/package.json","./node_modules/mdast-util-gfm-footnote/package.json","./node_modules/mdast-util-gfm-table/package.json","./node_modules/mdast-util-gfm/package.json","./node_modules/mdast-util-math/package.json","./node_modules/mdast-util-to-hast/package.json","./node_modules/mdast-util-to-markdown/package.json","./node_modules/micromark-extension-gfm-footnote/package.json","./node_modules/micromark-extension-gfm-strikethrough/package.json","./node_modules/micromark-extension-gfm/package.json","./node_modules/micromark-util-types/package.json","./node_modules/motion-dom/package.json","./node_modules/motion-utils/package.json","./node_modules/motion/package.json","./node_modules/motion/react/package.json","./node_modules/react-dom/package.json","./node_modules/react-is/package.json","./node_modules/react-markdown/package.json","./node_modules/react-redux/package.json","./node_modules/react-router/package.json","./node_modules/react/package.json","./node_modules/recharts/package.json","./node_modules/redux-thunk/package.json","./node_modules/redux/package.json","./node_modules/rehype-highlight/package.json","./node_modules/rehype-katex/package.json","./node_modules/remark-gfm/package.json","./node_modules/remark-math/package.json","./node_modules/remark-rehype/package.json","./node_modules/reselect/package.json","./node_modules/sonner/package.json","./node_modules/tailwind-merge/package.json","./node_modules/terser/package.json","./node_modules/tinybench/package.json","./node_modules/trough/package.json","./node_modules/unified/package.json","./node_modules/use-sync-external-store/package.json","./node_modules/vfile-message/package.json","./node_modules/vfile/package.json","./node_modules/victory-vendor/package.json","./node_modules/vite/package.json","./node_modules/vitest/package.json","./node_modules/zustand/package.json","./package.json"],"missingPackageJsons":["./node_modules/@base-ui/react/button/package.json","./node_modules/@base-ui/react/internals/package.json","./node_modules/@base-ui/react/types/package.json","./node_modules/@date-fns/tz/package.json","./node_modules/@edge-runtime/vm/package.json","./node_modules/@opentelemetry/api/package.json","./node_modules/@reduxjs/toolkit/dist/package.json","./node_modules/@tauri-apps/api/core/package.json","./node_modules/@tauri-apps/plugin-dialog/dist-js/package.json","./node_modules/@tauri-apps/plugin-process/dist-js/package.json","./node_modules/@tauri-apps/plugin-updater/dist-js/package.json","./node_modules/@types/highlight.js/package.json","./node_modules/@types/highlight.js/private/package.json","./node_modules/@types/katex/dist/katex.min.css/package.json","./node_modules/@types/node/package.json","./node_modules/@types/react-dom/client/package.json","./node_modules/@types/react-dom/server/package.json","./node_modules/@types/react/jsx-runtime/package.json","./node_modules/@types/vite/client/package.json","./node_modules/@vitejs/devtools/package.json","./node_modules/@vitest/browser-playwright/package.json","./node_modules/@vitest/browser-preview/package.json","./node_modules/@vitest/browser-webdriverio/package.json","./node_modules/@vitest/coverage-istanbul/package.json","./node_modules/@vitest/coverage-v8/package.json","./node_modules/@vitest/mocker/dist/package.json","./node_modules/@vitest/ui/package.json","./node_modules/class-variance-authority/dist/package.json","./node_modules/cookie-es/dist/package.json","./node_modules/date-fns/package.json","./node_modules/deep-eql/package.json","./node_modules/esbuild/package.json","./node_modules/expect-type/dist/package.json","./node_modules/framer-motion/dist/package.json","./node_modules/happy-dom/package.json","./node_modules/hast/package.json","./node_modules/highlight.js/private/package.json","./node_modules/highlight.js/types/package.json","./node_modules/immer/dist/package.json","./node_modules/jsdom/package.json","./node_modules/katex/dist/katex.min.css/package.json","./node_modules/katex/types/package.json","./node_modules/less/package.json","./node_modules/lowlight/lib/package.json","./node_modules/lucide-react/dist/package.json","./node_modules/mdast-util-from-markdown/lib/package.json","./node_modules/mdast-util-gfm-footnote/lib/package.json","./node_modules/mdast-util-gfm-table/lib/package.json","./node_modules/mdast-util-gfm/lib/package.json","./node_modules/mdast-util-math/lib/package.json","./node_modules/mdast-util-to-hast/lib/handlers/package.json","./node_modules/mdast-util-to-hast/lib/package.json","./node_modules/mdast-util-to-markdown/lib/handle/package.json","./node_modules/mdast-util-to-markdown/lib/package.json","./node_modules/mdast/package.json","./node_modules/micromark-extension-gfm-footnote/lib/package.json","./node_modules/micromark-extension-gfm-strikethrough/lib/package.json","./node_modules/motion-dom/dist/package.json","./node_modules/motion-utils/dist/package.json","./node_modules/motion/dist/package.json","./node_modules/msw/package.json","./node_modules/react-dom/client/package.json","./node_modules/react-dom/server/package.json","./node_modules/react-markdown/lib/package.json","./node_modules/react-router/dist/package.json","./node_modules/react-router/dist/production/lib/dom/package.json","./node_modules/react-router/dist/production/lib/dom/ssr/package.json","./node_modules/react-router/dist/production/lib/package.json","./node_modules/react-router/dist/production/lib/router/package.json","./node_modules/react-router/dist/production/lib/rsc/package.json","./node_modules/react-router/dist/production/lib/server-runtime/package.json","./node_modules/react-router/dist/production/lib/server-runtime/sessions/package.json","./node_modules/react-router/dist/production/lib/types/package.json","./node_modules/react-router/dist/production/package.json","./node_modules/react/jsx-runtime/package.json","./node_modules/recharts/types/animation/package.json","./node_modules/recharts/types/cartesian/package.json","./node_modules/recharts/types/chart/package.json","./node_modules/recharts/types/component/package.json","./node_modules/recharts/types/container/package.json","./node_modules/recharts/types/context/package.json","./node_modules/recharts/types/package.json","./node_modules/recharts/types/polar/package.json","./node_modules/recharts/types/shape/package.json","./node_modules/recharts/types/state/package.json","./node_modules/recharts/types/state/selectors/combiners/package.json","./node_modules/recharts/types/state/selectors/package.json","./node_modules/recharts/types/state/types/package.json","./node_modules/recharts/types/synchronisation/package.json","./node_modules/recharts/types/theme/package.json","./node_modules/recharts/types/util/package.json","./node_modules/recharts/types/util/payload/package.json","./node_modules/recharts/types/util/scale/package.json","./node_modules/recharts/types/util/stacks/package.json","./node_modules/recharts/types/zIndex/package.json","./node_modules/redux-thunk/dist/package.json","./node_modules/redux/dist/package.json","./node_modules/rehype-highlight/lib/package.json","./node_modules/rehype-katex/lib/package.json","./node_modules/remark-gfm/lib/package.json","./node_modules/remark-math/lib/package.json","./node_modules/remark-rehype/lib/package.json","./node_modules/reselect/dist/package.json","./node_modules/sass-embedded/package.json","./node_modules/sass/package.json","./node_modules/sonner/dist/package.json","./node_modules/stylus/package.json","./node_modules/sugarss/package.json","./node_modules/tailwind-merge/dist/package.json","./node_modules/tinybench/dist/package.json","./node_modules/trough/lib/package.json","./node_modules/tsx/package.json","./node_modules/unified/lib/package.json","./node_modules/unist/package.json","./node_modules/vfile-message/lib/package.json","./node_modules/vfile/lib/package.json","./node_modules/victory-vendor/d3-scale/package.json","./node_modules/victory-vendor/d3-shape/package.json","./node_modules/vite/client/package.json","./node_modules/vite/dist/node/chunks/package.json","./node_modules/vite/dist/node/package.json","./node_modules/vite/dist/package.json","./node_modules/vite/module-runner/package.json","./node_modules/vite/types/package.json","./node_modules/vitest/dist/chunks/package.json","./node_modules/vitest/dist/package.json","./node_modules/vitest/node_modules/@vitest/mocker/package.json","./node_modules/vitest/node_modules/chai/package.json","./node_modules/vitest/node_modules/expect-type/package.json","./node_modules/vitest/node_modules/tinybench/package.json","./node_modules/vitest/node_modules/vite/module-runner/package.json","./node_modules/vitest/node_modules/vite/package.json","./node_modules/yaml/package.json","./node_modules/zustand/esm/package.json"]}
+\ No newline at end of file
 diff --git a/src/ultron/pilot_pill.py b/src/ultron/pilot_pill.py
 index 1d0e732..7ab9a2b 100644
 --- a/src/ultron/pilot_pill.py

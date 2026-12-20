@@ -130,6 +130,8 @@ function loadSettings(): Settings {
     if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
     // Open Mertixtan: blue and Turkish once; both can be changed back in Settings.
     if (saved.mertixtan !== 1) Object.assign(saved, { mertixtan: 1, accent: 'mertixtan', lang: 'tr-TR' });
+    // Open Mertixtan: the model is chosen in Mertixtan.exe (Gemini, Groq, MIMO...), always through the brain.
+    saved.model = 'ultron-free';
     // An older build saved the humanoid as an orb style; it is a separate look now.
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
     return { ...DEFAULTS, ...saved };
@@ -1574,7 +1576,7 @@ export function UltronPage() {
           )}
           <dl>
             <dt>Model</dt>
-            <dd title={stats?.model}>{stats?.model ? stats.model.split('/').pop() : settings.model === 'ultron-free' ? 'Cloud · auto-fallback' : 'Local only'}</dd>
+            <dd title={stats?.model}>{stats?.model ? stats.model.split('/').pop() : settings.lang === 'tr-TR' ? 'Mertixtan.exe ayarı' : 'Set in Mertixtan.exe'}</dd>
             {stats?.gpu && <><dt>Graphics</dt><dd>{stats.gpu.name}</dd></>}
             <dt>Speed</dt>
             <dd>{!stats ? 'connecting…' : stats.reply_ms ? `${(stats.reply_ms / 1000).toFixed(1)} s to first word` : 'no reply yet'}</dd>
@@ -1803,10 +1805,11 @@ export function UltronPage() {
 
             <label>
               Brain
-              <select value={settings.model} onChange={(e) => update({ model: e.target.value as Settings['model'] })}>
-                <option value="ultron-free">Cloud first (fast, free, auto-fallback)</option>
-                <option value="qwen3.5:2b">Local only (private, slower)</option>
-              </select>
+              <span style={{ color: 'var(--muted)', fontSize: 12, lineHeight: 1.4 }}>
+                {settings.lang === 'tr-TR'
+                  ? "Mertixtan.exe > 'Model ve API anahtarı' bölümünden seçilir (Gemini, Groq, MIMO, kendi sunucun)."
+                  : "Chosen in Mertixtan.exe > 'Model ve API anahtarı' (Gemini, Groq, MIMO, your own server)."}
+              </span>
             </label>
 
             <label>
