@@ -24,6 +24,16 @@ işi olan istekler Pilot'a kendiliğinden gider.
 
 İlk Türkçe konuşmada konuşma tanıma modeli (Whisper "small", yaklaşık 460 MB) bir kez iner.
 
+## Android (telefon) uygulaması
+
+[Releases](https://github.com/MertixtanStudios/open-mertixtan/releases/tag/mertixtan-apk) sayfasından
+**Mertixtan-Asistan.apk** dosyasını indirip kur ("bilinmeyen kaynaklardan yükleme" izni istenebilir).
+Türkçe sohbet eder; **Ayarlar**'dan Gemini, Groq ya da kendi sunucunu (OpenAI uyumlu) seçersin,
+anahtarı yapıştırırsın, "Modelleri getir" ile modeli seçersin. 🎤 ile konuşabilir, cevapları sesli dinleyebilirsin.
+Uygulama yalnızca İnternet izni ister; mikrofon izni istemez (konuşma tanıma sistemin kendi penceresiyle açılır).
+Telefonda **Pilot yoktur**: telefonu kontrol etmez. Her derlemede yeni bir imza anahtarı kullanıldığı için
+güncellerken önce eski sürümü kaldırman gerekir.
+
 ## Özellikler
 
 - **Türkçe**: Türkçe anlar ve Türkçe konuşur; uyandırma kelimesi "Mertixtan".

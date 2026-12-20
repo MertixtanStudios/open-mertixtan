@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Yalnizca modele (Gemini, Groq ya da kendi sunucun) baglanmak icin. Mikrofon izni YOK: konusma tanima sistemin kendi penceresiyle acilir. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/MxTheme">
+
+        <activity
+            android:name=".SohbetActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".AyarlarActivity"
+            android:exported="false"
+            android:label="@string/ayarlar"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

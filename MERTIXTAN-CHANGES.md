@@ -24,6 +24,9 @@ Added:
   and the password permission (off by default, asked every time, never logged).
 - `frontend/src/lib/gestures.ts`: editable hand gesture rules.
 - `tests/test_pc_access.py`, `tests/server/test_brain_failures.py`.
+- `android/`: the Open Mertixtan phone app (Kotlin, no dependencies): Turkish chat with Gemini, Groq or your own
+  OpenAI-compatible server, speech in through the system's own recognizer, speech out through Android's voice.
+  It only asks for the Internet permission and cannot control the phone.
 - `mertixtan-exe/`: the Windows launcher (Mertixtan.exe) and its install, settings and MIMO scripts.
 
 Removed from this repository: the upstream GitHub workflows, funding and code owner files,

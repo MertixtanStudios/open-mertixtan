@@ -1,0 +1,51 @@
+name: Open Mertixtan - Android APK
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'android/**', '.github/workflows/derle-android.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: open-mertixtan-apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Testler (sahte sunucuyla akis, hata mesajlari, sistem mesaji)
+        run: gradle --no-daemon testReleaseUnitTest
+
+      - name: APK derle
+        run: gradle --no-daemon assembleRelease
+
+      - name: APK kontrol (paket, izinler, imza)
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/aapt2 dump badging $APK | grep -E "^package|uses-permission|targetSdk|launchable"
+          $BT/apksigner verify --verbose $APK | head -3
+          # Yalnizca INTERNET izni olmali
+          test "$($BT/aapt2 dump permissions $APK | grep -c 'uses-permission')" = "1"
+          mkdir -p ../cikti && cp $APK ../cikti/Mertixtan-Asistan.apk
+          sha256sum ../cikti/Mertixtan-Asistan.apk
+
+      - name: Yayinla (mertixtan-apk surumu)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          gh release view mertixtan-apk >/dev/null 2>&1 || gh release create mertixtan-apk --target main --title 'Open Mertixtan Android' --notes 'Mertixtan-Asistan.apk: Türkçe sohbet asistanı (Gemini, Groq ya da kendi sunucun). Telefonda bilgisayarı kontrol etmez.'
+          gh release upload mertixtan-apk cikti/Mertixtan-Asistan.apk --clobber
