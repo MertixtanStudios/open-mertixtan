@@ -1725,7 +1725,7 @@ index 628b5b5..239b4fd 100644
          desktop_control.GLIDE = False
          stop.close()
 diff --git a/src/ultron/server/ultron_brain.py b/src/ultron/server/ultron_brain.py
-index 6b6dbf7..b5187b8 100644
+index 6b6dbf7..3b88729 100644
 --- a/src/ultron/server/ultron_brain.py
 +++ b/src/ultron/server/ultron_brain.py
 @@ -9,6 +9,7 @@ it. Credentials come from GMAIL_ADDRESS / GMAIL_APP_PASSWORD (loaded from
@@ -1789,7 +1789,32 @@ index 6b6dbf7..b5187b8 100644
              "max_tokens": 700,
          },
          timeout=120,
-@@ -574,6 +605,85 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
+@@ -558,22 +589,109 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
+     body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": 700}
+     if not headers:  # OmniRoute; providers differ on reasoning_effort, so only there
+         body["reasoning_effort"] = "none"
++    else:  # a provider directly: one system message first (Qwen/MIMO templates)
++        body["messages"] = one_system(messages)
+     if tools:
+         body["tools"] = _tools()
+     try:
+         t = time.time()
+-        r = httpx.post(url, json=body, headers=headers, timeout=60)
++        r = httpx.post(
++            url, json=body, headers=headers, timeout=httpx.Timeout(60, read=_read_s(url))
++        )
+         r.raise_for_status()
+         data = r.json()
+         _BRAIN.update(model=data.get("model", ""), ms=int((time.time() - t) * 1000))
+         return data["choices"][0]["message"]
+     except Exception as exc:
++        _LAST_FAIL["why"] = _fail_kind(exc)
++        if headers and _is_local(url):  # the chosen model already is on this PC
++            logger.warning("Local brain failed (%s)", exc)
++            raise
+         logger.warning(
+             "Cloud brain failed (%s); using local %s without tools", exc, LOCAL_MODEL
+         )
          return _local(messages)
  
  
@@ -1875,7 +1900,7 @@ index 6b6dbf7..b5187b8 100644
  def _chat_stream(  # -> Generator[str, None, dict]
      messages: list[dict[str, Any]],
      own_browser: bool = True,
-@@ -596,17 +706,34 @@ def _chat_stream(  # -> Generator[str, None, dict]
+@@ -596,17 +714,34 @@ def _chat_stream(  # -> Generator[str, None, dict]
      }
      if headers:  # a provider directly: some reject reasoning_effort
          body.pop("reasoning_effort")
@@ -1917,7 +1942,7 @@ index 6b6dbf7..b5187b8 100644
              r.raise_for_status()
              for line in r.iter_lines():
                  if not line.startswith("data:"):
-@@ -644,17 +771,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
+@@ -644,17 +779,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
                      )
                      slot["function"]["arguments"] += fn.get("arguments") or ""
      except Exception as exc:
@@ -1952,7 +1977,7 @@ index 6b6dbf7..b5187b8 100644
          if msg.get("content"):
              yield msg["content"]
          return msg
-@@ -681,6 +822,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
+@@ -681,6 +830,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
  
      if not owner_lock.allowed(name):
          return "Owner lock is on: only you can change me. Turn it off in Settings to allow this."
@@ -1965,7 +1990,7 @@ index 6b6dbf7..b5187b8 100644
      if (
          name == "self_dev"
          and args.get("action") in ("start", "go", "apply", "note")
-@@ -936,6 +1083,23 @@ _PC_TASK = re.compile(
+@@ -936,6 +1091,23 @@ _PC_TASK = re.compile(
      r"play|pause|skip|next|previous|like|follow|sort|search|switch|minimi[sz]e|maximi[sz]e)\b",
      re.I,
  )
@@ -1989,7 +2014,7 @@ index 6b6dbf7..b5187b8 100644
  _ANNOUNCED = re.compile(
      r"\b(let me|i'?ll|i will|i'?m going to|i am going to|i'?m on it)\b|"
      r"\b(opening|clicking|going|navigating|searching|typing|pressing|scrolling|launching|"
-@@ -1033,6 +1197,14 @@ def _pilot(on: bool) -> str:
+@@ -1033,6 +1205,14 @@ def _pilot(on: bool) -> str:
  
  
  _INSTANT: list[tuple[re.Pattern[str], Any]] = [
@@ -2004,7 +2029,7 @@ index 6b6dbf7..b5187b8 100644
      (
          re.compile(
              r"(please )?(exit|close|stop|end|leave|turn off|switch off|quit) "
-@@ -1519,7 +1691,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1519,7 +1699,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
  
      from ultron.server import pilot_mode
  
@@ -2015,7 +2040,7 @@ index 6b6dbf7..b5187b8 100644
          yield from pilot_mode.run(conv, last)
          return
  
-@@ -1545,7 +1719,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1545,7 +1727,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
          if m.get("role") == "user" and isinstance(m.get("content"), str)
      ]
      convo = [guard, *messages]
@@ -2024,7 +2049,7 @@ index 6b6dbf7..b5187b8 100644
          # A PC/page task gets what Open Skydive's planner gets: the task, what the
          # user said just before (for "it", "the first one") and Ultron's own last
          # steps (in the guard), not the old chat, whose unfinished requests and
-@@ -1890,6 +2064,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+@@ -1890,6 +2072,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
          from ultron.server import assistant_tools
  
          said = ""  # each sentence is remembered as soon as it's complete
@@ -2032,7 +2057,7 @@ index 6b6dbf7..b5187b8 100644
          try:
              messages = req.messages
              from ultron.server import vision_mode
-@@ -1926,7 +2101,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+@@ -1926,7 +2109,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
              logger.warning("Ultron stream failed: %s", exc)
              if req.events:
                  yield event_frame({"type": "error"})
@@ -2041,7 +2066,7 @@ index 6b6dbf7..b5187b8 100644
          finally:
              assistant_tools.remember_said(said)
  
-@@ -1993,6 +2168,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
+@@ -1993,6 +2176,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
      return {"say": _pilot(on), "on": pilot_mode.STATE["on"]}
  
  
@@ -2603,10 +2628,10 @@ index 9d4758f..82caa64 100644
          threading.Thread(target=self._boot, daemon=True, name="ultron-boot").start()
 diff --git a/tests/server/test_brain_failures.py b/tests/server/test_brain_failures.py
 new file mode 100644
-index 0000000..cb842bc
+index 0000000..2bc937d
 --- /dev/null
 +++ b/tests/server/test_brain_failures.py
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,160 @@
 +"""Open Mertixtan: the brain retries a rate limit, drops tools a provider rejects,
 +waits longer for a model on this PC and tells the user why it failed, in Turkish."""
 +
@@ -2748,6 +2773,25 @@ index 0000000..cb842bc
 +    _text, _msg, seen = _run(monkeypatch, [_ok("Merhaba")])
 +    body = next(s for s in seen if "messages" in s)
 +    assert [m["role"] for m in body["messages"]] == ["user"]
++
++
++def test_plain_chat_sends_one_system_message(provider, monkeypatch):
++    sent = {}
++
++    def post(url, json=None, headers=None, timeout=None):
++        sent.update(json)
++        r = httpx.Response(200, json={"choices": [{"message": {"content": "Tamam"}}]})
++        r.request = httpx.Request("POST", url)
++        return r
++
++    monkeypatch.setattr(b.httpx, "post", post)
++    convo = [
++        {"role": "system", "content": "A"},
++        {"role": "user", "content": "selam"},
++        {"role": "system", "content": "B"},
++    ]
++    assert b._chat(convo, tools=False)["content"] == "Tamam"
++    assert [m["role"] for m in sent["messages"]] == ["system", "user"]
 diff --git a/tests/server/test_ultron_reply_events.py b/tests/server/test_ultron_reply_events.py
 index e0d6338..d84a750 100644
 --- a/tests/server/test_ultron_reply_events.py

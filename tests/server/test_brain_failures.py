@@ -139,3 +139,22 @@ def test_provider_gets_one_system_message(provider, monkeypatch):
     _text, _msg, seen = _run(monkeypatch, [_ok("Merhaba")])
     body = next(s for s in seen if "messages" in s)
     assert [m["role"] for m in body["messages"]] == ["user"]
+
+
+def test_plain_chat_sends_one_system_message(provider, monkeypatch):
+    sent = {}
+
+    def post(url, json=None, headers=None, timeout=None):
+        sent.update(json)
+        r = httpx.Response(200, json={"choices": [{"message": {"content": "Tamam"}}]})
+        r.request = httpx.Request("POST", url)
+        return r
+
+    monkeypatch.setattr(b.httpx, "post", post)
+    convo = [
+        {"role": "system", "content": "A"},
+        {"role": "user", "content": "selam"},
+        {"role": "system", "content": "B"},
+    ]
+    assert b._chat(convo, tools=False)["content"] == "Tamam"
+    assert [m["role"] for m in sent["messages"]] == ["system", "user"]

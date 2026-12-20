@@ -589,16 +589,24 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
     body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": 700}
     if not headers:  # OmniRoute; providers differ on reasoning_effort, so only there
         body["reasoning_effort"] = "none"
+    else:  # a provider directly: one system message first (Qwen/MIMO templates)
+        body["messages"] = one_system(messages)
     if tools:
         body["tools"] = _tools()
     try:
         t = time.time()
-        r = httpx.post(url, json=body, headers=headers, timeout=60)
+        r = httpx.post(
+            url, json=body, headers=headers, timeout=httpx.Timeout(60, read=_read_s(url))
+        )
         r.raise_for_status()
         data = r.json()
         _BRAIN.update(model=data.get("model", ""), ms=int((time.time() - t) * 1000))
         return data["choices"][0]["message"]
     except Exception as exc:
+        _LAST_FAIL["why"] = _fail_kind(exc)
+        if headers and _is_local(url):  # the chosen model already is on this PC
+            logger.warning("Local brain failed (%s)", exc)
+            raise
         logger.warning(
             "Cloud brain failed (%s); using local %s without tools", exc, LOCAL_MODEL
         )
