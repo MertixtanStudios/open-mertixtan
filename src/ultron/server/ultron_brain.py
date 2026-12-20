@@ -573,7 +573,7 @@ def _local(messages: list[dict[str, Any]]) -> dict[str, Any]:
         f"{LOCAL_URL}/v1/chat/completions",
         json={
             "model": LOCAL_MODEL,
-            "messages": [m for m in messages if m.get("role") != "tool"],
+            "messages": one_system([m for m in messages if m.get("role") != "tool"]),
             "max_tokens": 700,
         },
         timeout=120,
@@ -607,6 +607,17 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
 
 def _is_local(url: str) -> bool:
     return any(h in url for h in ("//127.0.0.1", "//localhost", "//[::1]", "//0.0.0.0"))
+
+
+def one_system(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """All system notes in one system message at the start. Qwen-family templates
+    (MIMO, many llama.cpp and Ollama models) refuse a system message anywhere
+    else ("System message must be at the beginning.", HTTP 500)."""
+    notes = [str(m.get("content") or "") for m in messages if m.get("role") == "system"]
+    rest = [m for m in messages if m.get("role") != "system"]
+    if len(notes) <= 1 and (not notes or messages[0].get("role") == "system"):
+        return messages
+    return [{"role": "system", "content": "\n\n".join(n for n in notes if n)}, *rest]
 
 
 def _read_s(url: str) -> float:
@@ -695,6 +706,7 @@ def _chat_stream(  # -> Generator[str, None, dict]
     }
     if headers:  # a provider directly: some reject reasoning_effort
         body.pop("reasoning_effort")
+        body["messages"] = one_system(messages)
         if "api.openai.com" in url:  # OpenAI's GPT-6 models refuse a temperature
             body.pop("temperature")
     content, calls, t = "", {}, time.time()

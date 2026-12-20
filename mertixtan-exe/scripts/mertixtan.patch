@@ -1538,7 +1538,7 @@ index 0000000..7c0cc64
 +        )
 +    return note
 diff --git a/src/ultron/server/pilot_mode.py b/src/ultron/server/pilot_mode.py
-index 628b5b5..c38308a 100644
+index 628b5b5..239b4fd 100644
 --- a/src/ultron/server/pilot_mode.py
 +++ b/src/ultron/server/pilot_mode.py
 @@ -156,6 +156,70 @@ class _Stop:
@@ -1625,7 +1625,16 @@ index 628b5b5..c38308a 100644
  
  
  def active() -> bool:
-@@ -234,7 +298,14 @@ def _stream(messages: list[dict[str, Any]]):  # -> Iterator[str]
+@@ -218,6 +282,8 @@ def _stream(messages: list[dict[str, Any]]):  # -> Iterator[str]
+         "temperature": 0.1,
+         "stream": True,
+     }
++    if headers:  # a provider directly: one system message first (Qwen/MIMO templates)
++        body["messages"] = b.one_system(messages)
+     tries = [body]
+     if not headers:  # OmniRoute: Pilot's own model first, the brain's if that fails
+         body["reasoning_effort"] = "none"
+@@ -234,7 +300,14 @@ def _stream(messages: list[dict[str, Any]]):  # -> Iterator[str]
  
  def _post(httpx, url: str, body: dict[str, Any], headers: dict[str, str]):  # noqa: ANN001
      with httpx.stream(
@@ -1641,7 +1650,7 @@ index 628b5b5..c38308a 100644
      ) as r:
          r.raise_for_status()  # before any text, so a fallback never repeats a line
          for line in r.iter_lines():
-@@ -333,11 +404,32 @@ def _label(cmd: str, a: dict[str, Any]) -> str:
+@@ -333,11 +406,32 @@ def _label(cmd: str, a: dict[str, Any]) -> str:
  
  def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915  -> Iterator[str]
      """Do the request, yielding what Ultron says. Ends on done, Esc twice or a nudge."""
@@ -1676,7 +1685,7 @@ index 628b5b5..c38308a 100644
          return
      stop = _Stop()
      STATE.update(step=0, since=time.time(), took=0.0)
-@@ -363,6 +455,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+@@ -363,6 +457,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
      linger = 2.5  # how long the cursor's last chip stays
  
      def finish(text: str, state: str) -> str:
@@ -1684,7 +1693,7 @@ index 628b5b5..c38308a 100644
          _status(state)
          _cursor(
              state=state if state != "waiting for your yes" else "confirm",
-@@ -399,7 +492,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+@@ -399,7 +494,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
              m = _WINDOW.search(screen)
              app = json.loads(f'"{m[1]}"') if m else ""
              msgs = [
@@ -1693,7 +1702,7 @@ index 628b5b5..c38308a 100644
                  {
                      "role": "user",
                      "content": f"Request: {said}\n\nDone so far:\n"
-@@ -444,6 +537,9 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+@@ -444,6 +539,9 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
                  stop.mark()
                  done_lines.append(f"{line.strip()} -> {result[:160]}")
                  acted = True
@@ -1703,7 +1712,7 @@ index 628b5b5..c38308a 100644
                  if result.startswith("Prepared but NOT done"):
                      linger = 8.0
                      yield finish(
-@@ -473,10 +569,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+@@ -473,10 +571,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
      except Exception as exc:
          logger.warning("Pilot run failed: %s", exc)
          _cursor(state="error")
@@ -1716,7 +1725,7 @@ index 628b5b5..c38308a 100644
          desktop_control.GLIDE = False
          stop.close()
 diff --git a/src/ultron/server/ultron_brain.py b/src/ultron/server/ultron_brain.py
-index 6b6dbf7..fc8bc3c 100644
+index 6b6dbf7..b5187b8 100644
 --- a/src/ultron/server/ultron_brain.py
 +++ b/src/ultron/server/ultron_brain.py
 @@ -9,6 +9,7 @@ it. Credentials come from GMAIL_ADDRESS / GMAIL_APP_PASSWORD (loaded from
@@ -1771,12 +1780,32 @@ index 6b6dbf7..fc8bc3c 100644
      )
  
  
-@@ -574,6 +605,74 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
+@@ -542,7 +573,7 @@ def _local(messages: list[dict[str, Any]]) -> dict[str, Any]:
+         f"{LOCAL_URL}/v1/chat/completions",
+         json={
+             "model": LOCAL_MODEL,
+-            "messages": [m for m in messages if m.get("role") != "tool"],
++            "messages": one_system([m for m in messages if m.get("role") != "tool"]),
+             "max_tokens": 700,
+         },
+         timeout=120,
+@@ -574,6 +605,85 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
          return _local(messages)
  
  
 +def _is_local(url: str) -> bool:
 +    return any(h in url for h in ("//127.0.0.1", "//localhost", "//[::1]", "//0.0.0.0"))
++
++
++def one_system(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
++    """All system notes in one system message at the start. Qwen-family templates
++    (MIMO, many llama.cpp and Ollama models) refuse a system message anywhere
++    else ("System message must be at the beginning.", HTTP 500)."""
++    notes = [str(m.get("content") or "") for m in messages if m.get("role") == "system"]
++    rest = [m for m in messages if m.get("role") != "system"]
++    if len(notes) <= 1 and (not notes or messages[0].get("role") == "system"):
++        return messages
++    return [{"role": "system", "content": "\n\n".join(n for n in notes if n)}, *rest]
 +
 +
 +def _read_s(url: str) -> float:
@@ -1846,7 +1875,12 @@ index 6b6dbf7..fc8bc3c 100644
  def _chat_stream(  # -> Generator[str, None, dict]
      messages: list[dict[str, Any]],
      own_browser: bool = True,
-@@ -600,13 +699,29 @@ def _chat_stream(  # -> Generator[str, None, dict]
+@@ -596,17 +706,34 @@ def _chat_stream(  # -> Generator[str, None, dict]
+     }
+     if headers:  # a provider directly: some reject reasoning_effort
+         body.pop("reasoning_effort")
++        body["messages"] = one_system(messages)
+         if "api.openai.com" in url:  # OpenAI's GPT-6 models refuse a temperature
              body.pop("temperature")
      content, calls, t = "", {}, time.time()
      try:
@@ -1883,7 +1917,7 @@ index 6b6dbf7..fc8bc3c 100644
              r.raise_for_status()
              for line in r.iter_lines():
                  if not line.startswith("data:"):
-@@ -644,17 +759,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
+@@ -644,17 +771,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
                      )
                      slot["function"]["arguments"] += fn.get("arguments") or ""
      except Exception as exc:
@@ -1918,7 +1952,7 @@ index 6b6dbf7..fc8bc3c 100644
          if msg.get("content"):
              yield msg["content"]
          return msg
-@@ -681,6 +810,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
+@@ -681,6 +822,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
  
      if not owner_lock.allowed(name):
          return "Owner lock is on: only you can change me. Turn it off in Settings to allow this."
@@ -1931,7 +1965,7 @@ index 6b6dbf7..fc8bc3c 100644
      if (
          name == "self_dev"
          and args.get("action") in ("start", "go", "apply", "note")
-@@ -936,6 +1071,23 @@ _PC_TASK = re.compile(
+@@ -936,6 +1083,23 @@ _PC_TASK = re.compile(
      r"play|pause|skip|next|previous|like|follow|sort|search|switch|minimi[sz]e|maximi[sz]e)\b",
      re.I,
  )
@@ -1955,7 +1989,7 @@ index 6b6dbf7..fc8bc3c 100644
  _ANNOUNCED = re.compile(
      r"\b(let me|i'?ll|i will|i'?m going to|i am going to|i'?m on it)\b|"
      r"\b(opening|clicking|going|navigating|searching|typing|pressing|scrolling|launching|"
-@@ -1033,6 +1185,14 @@ def _pilot(on: bool) -> str:
+@@ -1033,6 +1197,14 @@ def _pilot(on: bool) -> str:
  
  
  _INSTANT: list[tuple[re.Pattern[str], Any]] = [
@@ -1970,7 +2004,7 @@ index 6b6dbf7..fc8bc3c 100644
      (
          re.compile(
              r"(please )?(exit|close|stop|end|leave|turn off|switch off|quit) "
-@@ -1519,7 +1679,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1519,7 +1691,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
  
      from ultron.server import pilot_mode
  
@@ -1981,7 +2015,7 @@ index 6b6dbf7..fc8bc3c 100644
          yield from pilot_mode.run(conv, last)
          return
  
-@@ -1545,7 +1707,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1545,7 +1719,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
          if m.get("role") == "user" and isinstance(m.get("content"), str)
      ]
      convo = [guard, *messages]
@@ -1990,7 +2024,7 @@ index 6b6dbf7..fc8bc3c 100644
          # A PC/page task gets what Open Skydive's planner gets: the task, what the
          # user said just before (for "it", "the first one") and Ultron's own last
          # steps (in the guard), not the old chat, whose unfinished requests and
-@@ -1890,6 +2052,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+@@ -1890,6 +2064,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
          from ultron.server import assistant_tools
  
          said = ""  # each sentence is remembered as soon as it's complete
@@ -1998,7 +2032,7 @@ index 6b6dbf7..fc8bc3c 100644
          try:
              messages = req.messages
              from ultron.server import vision_mode
-@@ -1926,7 +2089,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+@@ -1926,7 +2101,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
              logger.warning("Ultron stream failed: %s", exc)
              if req.events:
                  yield event_frame({"type": "error"})
@@ -2007,7 +2041,7 @@ index 6b6dbf7..fc8bc3c 100644
          finally:
              assistant_tools.remember_said(said)
  
-@@ -1993,6 +2156,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
+@@ -1993,6 +2168,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
      return {"say": _pilot(on), "on": pilot_mode.STATE["on"]}
  
  
@@ -2569,10 +2603,10 @@ index 9d4758f..82caa64 100644
          threading.Thread(target=self._boot, daemon=True, name="ultron-boot").start()
 diff --git a/tests/server/test_brain_failures.py b/tests/server/test_brain_failures.py
 new file mode 100644
-index 0000000..140351a
+index 0000000..cb842bc
 --- /dev/null
 +++ b/tests/server/test_brain_failures.py
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,141 @@
 +"""Open Mertixtan: the brain retries a rate limit, drops tools a provider rejects,
 +waits longer for a model on this PC and tells the user why it failed, in Turkish."""
 +
@@ -2694,6 +2728,26 @@ index 0000000..140351a
 +        _run(monkeypatch, [_Resp(500)])
 +    assert not called
 +    assert b._LAST_FAIL["why"] == "server"
++
++
++def test_one_system_message_first():
++    msgs = [
++        {"role": "system", "content": "A"},
++        {"role": "system", "content": "B"},
++        {"role": "user", "content": "selam"},
++        {"role": "system", "content": "C"},
++    ]
++    out = b.one_system(msgs)
++    assert [m["role"] for m in out] == ["system", "user"]
++    assert out[0]["content"] == "A\n\nB\n\nC"
++    plain = [{"role": "system", "content": "A"}, {"role": "user", "content": "x"}]
++    assert b.one_system(plain) is plain
++
++
++def test_provider_gets_one_system_message(provider, monkeypatch):
++    _text, _msg, seen = _run(monkeypatch, [_ok("Merhaba")])
++    body = next(s for s in seen if "messages" in s)
++    assert [m["role"] for m in body["messages"]] == ["user"]
 diff --git a/tests/server/test_ultron_reply_events.py b/tests/server/test_ultron_reply_events.py
 index e0d6338..d84a750 100644
 --- a/tests/server/test_ultron_reply_events.py

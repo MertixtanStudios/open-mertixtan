@@ -119,3 +119,23 @@ def test_local_provider_does_not_fall_to_ollama(monkeypatch):
         _run(monkeypatch, [_Resp(500)])
     assert not called
     assert b._LAST_FAIL["why"] == "server"
+
+
+def test_one_system_message_first():
+    msgs = [
+        {"role": "system", "content": "A"},
+        {"role": "system", "content": "B"},
+        {"role": "user", "content": "selam"},
+        {"role": "system", "content": "C"},
+    ]
+    out = b.one_system(msgs)
+    assert [m["role"] for m in out] == ["system", "user"]
+    assert out[0]["content"] == "A\n\nB\n\nC"
+    plain = [{"role": "system", "content": "A"}, {"role": "user", "content": "x"}]
+    assert b.one_system(plain) is plain
+
+
+def test_provider_gets_one_system_message(provider, monkeypatch):
+    _text, _msg, seen = _run(monkeypatch, [_ok("Merhaba")])
+    body = next(s for s in seen if "messages" in s)
+    assert [m["role"] for m in body["messages"]] == ["user"]

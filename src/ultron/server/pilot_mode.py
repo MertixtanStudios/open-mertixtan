@@ -282,6 +282,8 @@ def _stream(messages: list[dict[str, Any]]):  # -> Iterator[str]
         "temperature": 0.1,
         "stream": True,
     }
+    if headers:  # a provider directly: one system message first (Qwen/MIMO templates)
+        body["messages"] = b.one_system(messages)
     tries = [body]
     if not headers:  # OmniRoute: Pilot's own model first, the brain's if that fails
         body["reasoning_effort"] = "none"
