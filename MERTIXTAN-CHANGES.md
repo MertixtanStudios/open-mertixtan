@@ -6,7 +6,8 @@ or added these files (the full diff is in `mertixtan-exe/scripts/mertixtan.patch
 
 Changed:
 - `src/ultron/server/ultron_brain.py`: name Mertixtan, Turkish replies, automatic Pilot
-  for PC tasks (`ULTRON_AUTO_PILOT`), keyboard/mouse access gate, `/v1/ultron/pc-access`.
+  for PC tasks (`ULTRON_AUTO_PILOT`), keyboard/mouse access gate, `/v1/ultron/pc-access`,
+  retry on rate limits, a longer wait for models on this PC, and clear Turkish error messages.
 - `src/ultron/server/desktop_control.py`: password typing only through a masked box the user fills in.
 - `src/ultron/server/pilot_mode.py`: Turkish, access levels, longer read timeout for local models.
 - `src/ultron/ultron_desktop.py`: Turkish speech recognition, the "Mertixtan" wake word,
@@ -22,7 +23,7 @@ Added:
 - `src/ultron/server/pc_access.py`: access levels Off / Watch only / Ask every step / Full,
   and the password permission (off by default, asked every time, never logged).
 - `frontend/src/lib/gestures.ts`: editable hand gesture rules.
-- `tests/test_pc_access.py`.
+- `tests/test_pc_access.py`, `tests/server/test_brain_failures.py`.
 - `mertixtan-exe/`: the Windows launcher (Mertixtan.exe) and its install, settings and MIMO scripts.
 
 Removed from this repository: the upstream GitHub workflows, funding and code owner files,

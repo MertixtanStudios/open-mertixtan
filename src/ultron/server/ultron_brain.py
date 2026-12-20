@@ -9,6 +9,7 @@ it. Credentials come from GMAIL_ADDRESS / GMAIL_APP_PASSWORD (loaded from
 
 from __future__ import annotations
 
+import contextlib
 import email
 import imaplib
 import json
@@ -499,7 +500,8 @@ def _tr_note() -> str:
         return (
             " Always answer the user in natural spoken Turkish (Türkçe), whatever language "
             "the screen, the tools or earlier messages are in. Keep app, button and menu "
-            "names exactly as they appear on screen."
+            "names exactly as they appear on screen. Even a refusal or an apology is "
+            "said in Turkish, short and polite; never answer in English."
         )
     return ""
 
@@ -603,6 +605,74 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
         return _local(messages)
 
 
+def _is_local(url: str) -> bool:
+    return any(h in url for h in ("//127.0.0.1", "//localhost", "//[::1]", "//0.0.0.0"))
+
+
+def _read_s(url: str) -> float:
+    """How long to wait for the first words: a model on this PC reads the long
+    prompt slowly on the CPU, so it gets far longer (ULTRON_BRAIN_READ_S)."""
+    env = os.environ.get("ULTRON_BRAIN_READ_S", "").strip()
+    if env:
+        try:
+            return max(5.0, float(env))
+        except ValueError:
+            pass
+    return 180.0 if _is_local(url) else 20.0
+
+
+# Why the last brain call failed, for a clear message to the user.
+_LAST_FAIL: dict[str, Any] = {"why": ""}
+
+
+def _fail_kind(exc: BaseException) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in (401, 403):
+            return "key"
+        if code == 429:
+            return "limit"
+        if code == 404:
+            return "model"
+        if code == 400:
+            return "bad"
+        return "server"
+    if isinstance(exc, httpx.TimeoutException):
+        return "slow"
+    if isinstance(exc, httpx.TransportError):
+        return "connect"
+    return "other"
+
+
+_FAIL_TEXT = {
+    "tr": {
+        "key": "API anahtarı kabul edilmedi. Mertixtan.exe'de 'Model ve API anahtarı' bölümünden anahtarı kontrol eder misin?",
+        "limit": "Model sağlayıcısının istek sınırına takıldım. Biraz bekleyip tekrar söyler misin?",
+        "model": "Seçili model bulunamadı. 'Model ve API anahtarı' bölümünden 'Modelleri getir' ile başka bir model seçer misin?",
+        "bad": "Model bu isteği kabul etmedi. Bir daha dener misin? Olmazsa ayarlardan başka bir model seç.",
+        "server": "Model sunucusu şu an hata veriyor. Biraz sonra tekrar dener misin?",
+        "slow": "Model zamanında cevap vermedi. Yerel model kullanıyorsan ilk cevap uzun sürebilir; tekrar dener misin?",
+        "connect": "Model sunucusuna bağlanamadım. İnternet bağlantını ya da yerel sunucunun açık olduğunu kontrol eder misin?",
+        "other": "Bir sorun çıktı. Tekrar söyler misin?",
+    },
+    "en": {
+        "key": "The API key was not accepted. Please check it in the settings.",
+        "limit": "I hit the provider's rate limit. Give me a moment and try again.",
+        "model": "The selected model was not found. Please pick another one in the settings.",
+        "bad": "The model refused this request. Please try again or pick another model.",
+        "server": "The model server is failing right now. Please try again soon.",
+        "slow": "The model did not answer in time. Please try again.",
+        "connect": "I could not reach the model server. Please check the connection.",
+        "other": "Sorry, something went wrong there.",
+    },
+}
+
+
+def fail_text() -> str:
+    lang = "tr" if os.environ.get("ULTRON_LANG", "").lower().startswith("tr") else "en"
+    return _FAIL_TEXT[lang].get(_LAST_FAIL.get("why") or "other", _FAIL_TEXT[lang]["other"])
+
+
 def _chat_stream(  # -> Generator[str, None, dict]
     messages: list[dict[str, Any]],
     own_browser: bool = True,
@@ -629,13 +699,29 @@ def _chat_stream(  # -> Generator[str, None, dict]
             body.pop("temperature")
     content, calls, t = "", {}, time.time()
     try:
-        with httpx.stream(
-            "POST",
-            url,
-            json=body,
-            headers=headers,
-            timeout=httpx.Timeout(60, read=20),  # a stalled model hands over sooner
-        ) as r:
+        for attempt in range(3):
+            stream = httpx.stream(
+                "POST",
+                url,
+                json=body,
+                headers=headers,
+                timeout=httpx.Timeout(60, read=_read_s(url)),  # a stalled model hands over sooner
+            )
+            r = stream.__enter__()
+            if r.status_code == 429 and attempt < 2:  # rate limit: wait as asked, then again
+                wait = r.headers.get("retry-after", "")
+                stream.__exit__(None, None, None)
+                time.sleep(min(float(wait) if wait.replace(".", "", 1).isdigit() else 3.0, 10.0))
+                continue
+            if r.status_code == 400 and body.get("tools") and attempt < 2:
+                # Some providers reject a broken tool call (Groq: tool_use_failed): answer without tools
+                stream.__exit__(None, None, None)
+                logger.warning("Brain rejected the request with tools; trying without")
+                body = {k: v for k, v in body.items() if k != "tools"}
+                continue
+            break
+        with contextlib.ExitStack() as opened:
+            opened.push(stream)  # closes the response opened above
             r.raise_for_status()
             for line in r.iter_lines():
                 if not line.startswith("data:"):
@@ -673,17 +759,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
                     )
                     slot["function"]["arguments"] += fn.get("arguments") or ""
     except Exception as exc:
+        _LAST_FAIL["why"] = _fail_kind(exc)
         if content or calls:
             raise
-        if model != CLOUD_MODEL:
+        fallback = _endpoint(CLOUD_MODEL)[2]
+        if model != CLOUD_MODEL and not (headers and fallback in ("", model_id)):
             logger.warning("Brain %s failed (%s); using %s", model, exc, CLOUD_MODEL)
-            return (yield from _chat_stream(messages, own_browser, CLOUD_MODEL, effort))
+            why = _LAST_FAIL["why"]
+            try:
+                return (yield from _chat_stream(messages, own_browser, CLOUD_MODEL, effort))
+            except Exception:
+                _LAST_FAIL["why"] = why  # the first reason is the one to tell
+                raise
+        if headers and _is_local(url):  # the chosen model already is on this PC
+            logger.warning("Local brain failed (%s)", exc)
+            raise
         logger.warning(
             "Cloud brain stream failed (%s); using local %s without tools",
             exc,
             LOCAL_MODEL,
         )
-        msg = _local(messages)
+        try:
+            msg = _local(messages)
+        except Exception as local_exc:  # no Ollama here: tell the user the first reason
+            logger.warning("Local fallback failed too (%s)", local_exc)
+            raise exc from local_exc
         if msg.get("content"):
             yield msg["content"]
         return msg
@@ -1952,6 +2052,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
         from ultron.server import assistant_tools
 
         said = ""  # each sentence is remembered as soon as it's complete
+        _LAST_FAIL["why"] = ""
         try:
             messages = req.messages
             from ultron.server import vision_mode
@@ -1988,7 +2089,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
             logger.warning("Ultron stream failed: %s", exc)
             if req.events:
                 yield event_frame({"type": "error"})
-            yield " Sorry, something went wrong there."
+            yield " " + fail_text()
         finally:
             assistant_tools.remember_said(said)
 

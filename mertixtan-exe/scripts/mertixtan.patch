@@ -1574,10 +1574,18 @@ index 628b5b5..7b1b362 100644
                      linger = 8.0
                      yield finish(
 diff --git a/src/ultron/server/ultron_brain.py b/src/ultron/server/ultron_brain.py
-index 6b6dbf7..e673005 100644
+index 6b6dbf7..fc8bc3c 100644
 --- a/src/ultron/server/ultron_brain.py
 +++ b/src/ultron/server/ultron_brain.py
-@@ -476,6 +476,34 @@ def _bugbounty_enabled() -> bool:
+@@ -9,6 +9,7 @@ it. Credentials come from GMAIL_ADDRESS / GMAIL_APP_PASSWORD (loaded from
+ 
+ from __future__ import annotations
+ 
++import contextlib
+ import email
+ import imaplib
+ import json
+@@ -476,6 +477,35 @@ def _bugbounty_enabled() -> bool:
      return not _env_disabled("ULTRON_DISABLE_BUGBOUNTY")
  
  
@@ -1604,7 +1612,8 @@ index 6b6dbf7..e673005 100644
 +        return (
 +            " Always answer the user in natural spoken Turkish (Türkçe), whatever language "
 +            "the screen, the tools or earlier messages are in. Keep app, button and menu "
-+            "names exactly as they appear on screen."
++            "names exactly as they appear on screen. Even a refusal or an apology is "
++            "said in Turkish, short and polite; never answer in English."
 +        )
 +    return ""
 +
@@ -1612,7 +1621,7 @@ index 6b6dbf7..e673005 100644
  def _guard_prompt() -> str:
      return (
          _GUARD_INTRO
-@@ -483,6 +511,7 @@ def _guard_prompt() -> str:
+@@ -483,6 +513,7 @@ def _guard_prompt() -> str:
          + _GUARD_CORE_TOOLS
          + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")
          + _GUARD_OUTRO
@@ -1620,7 +1629,154 @@ index 6b6dbf7..e673005 100644
      )
  
  
-@@ -681,6 +710,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
+@@ -574,6 +605,74 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
+         return _local(messages)
+ 
+ 
++def _is_local(url: str) -> bool:
++    return any(h in url for h in ("//127.0.0.1", "//localhost", "//[::1]", "//0.0.0.0"))
++
++
++def _read_s(url: str) -> float:
++    """How long to wait for the first words: a model on this PC reads the long
++    prompt slowly on the CPU, so it gets far longer (ULTRON_BRAIN_READ_S)."""
++    env = os.environ.get("ULTRON_BRAIN_READ_S", "").strip()
++    if env:
++        try:
++            return max(5.0, float(env))
++        except ValueError:
++            pass
++    return 180.0 if _is_local(url) else 20.0
++
++
++# Why the last brain call failed, for a clear message to the user.
++_LAST_FAIL: dict[str, Any] = {"why": ""}
++
++
++def _fail_kind(exc: BaseException) -> str:
++    if isinstance(exc, httpx.HTTPStatusError):
++        code = exc.response.status_code
++        if code in (401, 403):
++            return "key"
++        if code == 429:
++            return "limit"
++        if code == 404:
++            return "model"
++        if code == 400:
++            return "bad"
++        return "server"
++    if isinstance(exc, httpx.TimeoutException):
++        return "slow"
++    if isinstance(exc, httpx.TransportError):
++        return "connect"
++    return "other"
++
++
++_FAIL_TEXT = {
++    "tr": {
++        "key": "API anahtarı kabul edilmedi. Mertixtan.exe'de 'Model ve API anahtarı' bölümünden anahtarı kontrol eder misin?",
++        "limit": "Model sağlayıcısının istek sınırına takıldım. Biraz bekleyip tekrar söyler misin?",
++        "model": "Seçili model bulunamadı. 'Model ve API anahtarı' bölümünden 'Modelleri getir' ile başka bir model seçer misin?",
++        "bad": "Model bu isteği kabul etmedi. Bir daha dener misin? Olmazsa ayarlardan başka bir model seç.",
++        "server": "Model sunucusu şu an hata veriyor. Biraz sonra tekrar dener misin?",
++        "slow": "Model zamanında cevap vermedi. Yerel model kullanıyorsan ilk cevap uzun sürebilir; tekrar dener misin?",
++        "connect": "Model sunucusuna bağlanamadım. İnternet bağlantını ya da yerel sunucunun açık olduğunu kontrol eder misin?",
++        "other": "Bir sorun çıktı. Tekrar söyler misin?",
++    },
++    "en": {
++        "key": "The API key was not accepted. Please check it in the settings.",
++        "limit": "I hit the provider's rate limit. Give me a moment and try again.",
++        "model": "The selected model was not found. Please pick another one in the settings.",
++        "bad": "The model refused this request. Please try again or pick another model.",
++        "server": "The model server is failing right now. Please try again soon.",
++        "slow": "The model did not answer in time. Please try again.",
++        "connect": "I could not reach the model server. Please check the connection.",
++        "other": "Sorry, something went wrong there.",
++    },
++}
++
++
++def fail_text() -> str:
++    lang = "tr" if os.environ.get("ULTRON_LANG", "").lower().startswith("tr") else "en"
++    return _FAIL_TEXT[lang].get(_LAST_FAIL.get("why") or "other", _FAIL_TEXT[lang]["other"])
++
++
+ def _chat_stream(  # -> Generator[str, None, dict]
+     messages: list[dict[str, Any]],
+     own_browser: bool = True,
+@@ -600,13 +699,29 @@ def _chat_stream(  # -> Generator[str, None, dict]
+             body.pop("temperature")
+     content, calls, t = "", {}, time.time()
+     try:
+-        with httpx.stream(
+-            "POST",
+-            url,
+-            json=body,
+-            headers=headers,
+-            timeout=httpx.Timeout(60, read=20),  # a stalled model hands over sooner
+-        ) as r:
++        for attempt in range(3):
++            stream = httpx.stream(
++                "POST",
++                url,
++                json=body,
++                headers=headers,
++                timeout=httpx.Timeout(60, read=_read_s(url)),  # a stalled model hands over sooner
++            )
++            r = stream.__enter__()
++            if r.status_code == 429 and attempt < 2:  # rate limit: wait as asked, then again
++                wait = r.headers.get("retry-after", "")
++                stream.__exit__(None, None, None)
++                time.sleep(min(float(wait) if wait.replace(".", "", 1).isdigit() else 3.0, 10.0))
++                continue
++            if r.status_code == 400 and body.get("tools") and attempt < 2:
++                # Some providers reject a broken tool call (Groq: tool_use_failed): answer without tools
++                stream.__exit__(None, None, None)
++                logger.warning("Brain rejected the request with tools; trying without")
++                body = {k: v for k, v in body.items() if k != "tools"}
++                continue
++            break
++        with contextlib.ExitStack() as opened:
++            opened.push(stream)  # closes the response opened above
+             r.raise_for_status()
+             for line in r.iter_lines():
+                 if not line.startswith("data:"):
+@@ -644,17 +759,31 @@ def _chat_stream(  # -> Generator[str, None, dict]
+                     )
+                     slot["function"]["arguments"] += fn.get("arguments") or ""
+     except Exception as exc:
++        _LAST_FAIL["why"] = _fail_kind(exc)
+         if content or calls:
+             raise
+-        if model != CLOUD_MODEL:
++        fallback = _endpoint(CLOUD_MODEL)[2]
++        if model != CLOUD_MODEL and not (headers and fallback in ("", model_id)):
+             logger.warning("Brain %s failed (%s); using %s", model, exc, CLOUD_MODEL)
+-            return (yield from _chat_stream(messages, own_browser, CLOUD_MODEL, effort))
++            why = _LAST_FAIL["why"]
++            try:
++                return (yield from _chat_stream(messages, own_browser, CLOUD_MODEL, effort))
++            except Exception:
++                _LAST_FAIL["why"] = why  # the first reason is the one to tell
++                raise
++        if headers and _is_local(url):  # the chosen model already is on this PC
++            logger.warning("Local brain failed (%s)", exc)
++            raise
+         logger.warning(
+             "Cloud brain stream failed (%s); using local %s without tools",
+             exc,
+             LOCAL_MODEL,
+         )
+-        msg = _local(messages)
++        try:
++            msg = _local(messages)
++        except Exception as local_exc:  # no Ollama here: tell the user the first reason
++            logger.warning("Local fallback failed too (%s)", local_exc)
++            raise exc from local_exc
+         if msg.get("content"):
+             yield msg["content"]
+         return msg
+@@ -681,6 +810,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
  
      if not owner_lock.allowed(name):
          return "Owner lock is on: only you can change me. Turn it off in Settings to allow this."
@@ -1633,7 +1789,7 @@ index 6b6dbf7..e673005 100644
      if (
          name == "self_dev"
          and args.get("action") in ("start", "go", "apply", "note")
-@@ -936,6 +971,23 @@ _PC_TASK = re.compile(
+@@ -936,6 +1071,23 @@ _PC_TASK = re.compile(
      r"play|pause|skip|next|previous|like|follow|sort|search|switch|minimi[sz]e|maximi[sz]e)\b",
      re.I,
  )
@@ -1657,7 +1813,7 @@ index 6b6dbf7..e673005 100644
  _ANNOUNCED = re.compile(
      r"\b(let me|i'?ll|i will|i'?m going to|i am going to|i'?m on it)\b|"
      r"\b(opening|clicking|going|navigating|searching|typing|pressing|scrolling|launching|"
-@@ -1033,6 +1085,14 @@ def _pilot(on: bool) -> str:
+@@ -1033,6 +1185,14 @@ def _pilot(on: bool) -> str:
  
  
  _INSTANT: list[tuple[re.Pattern[str], Any]] = [
@@ -1672,7 +1828,7 @@ index 6b6dbf7..e673005 100644
      (
          re.compile(
              r"(please )?(exit|close|stop|end|leave|turn off|switch off|quit) "
-@@ -1519,7 +1579,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1519,7 +1679,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
  
      from ultron.server import pilot_mode
  
@@ -1683,7 +1839,7 @@ index 6b6dbf7..e673005 100644
          yield from pilot_mode.run(conv, last)
          return
  
-@@ -1545,7 +1607,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+@@ -1545,7 +1707,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
          if m.get("role") == "user" and isinstance(m.get("content"), str)
      ]
      convo = [guard, *messages]
@@ -1692,7 +1848,24 @@ index 6b6dbf7..e673005 100644
          # A PC/page task gets what Open Skydive's planner gets: the task, what the
          # user said just before (for "it", "the first one") and Ultron's own last
          # steps (in the guard), not the old chat, whose unfinished requests and
-@@ -1993,6 +2055,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
+@@ -1890,6 +2052,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+         from ultron.server import assistant_tools
+ 
+         said = ""  # each sentence is remembered as soon as it's complete
++        _LAST_FAIL["why"] = ""
+         try:
+             messages = req.messages
+             from ultron.server import vision_mode
+@@ -1926,7 +2089,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
+             logger.warning("Ultron stream failed: %s", exc)
+             if req.events:
+                 yield event_frame({"type": "error"})
+-            yield " Sorry, something went wrong there."
++            yield " " + fail_text()
+         finally:
+             assistant_tools.remember_said(said)
+ 
+@@ -1993,6 +2156,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
      return {"say": _pilot(on), "on": pilot_mode.STATE["on"]}
  
  
@@ -2252,6 +2425,133 @@ index 9d4758f..82caa64 100644
              self.menu(),
          )
          threading.Thread(target=self._boot, daemon=True, name="ultron-boot").start()
+diff --git a/tests/server/test_brain_failures.py b/tests/server/test_brain_failures.py
+new file mode 100644
+index 0000000..140351a
+--- /dev/null
++++ b/tests/server/test_brain_failures.py
+@@ -0,0 +1,121 @@
++"""Open Mertixtan: the brain retries a rate limit, drops tools a provider rejects,
++waits longer for a model on this PC and tells the user why it failed, in Turkish."""
++
++from __future__ import annotations
++
++import json
++
++import httpx
++import pytest
++
++pytest.importorskip("fastapi")
++
++from ultron.server import ultron_brain as b  # noqa: E402
++
++URL = "https://api.example.test/v1"
++
++
++class _Resp:
++    def __init__(self, code, lines=(), headers=None):
++        self.status_code = code
++        self.headers = headers or {}
++        self._lines = list(lines)
++        self.request = httpx.Request("POST", URL)
++
++    def raise_for_status(self):
++        if self.status_code >= 400:
++            raise httpx.HTTPStatusError(
++                "fail", request=self.request, response=httpx.Response(self.status_code)
++            )
++
++    def iter_lines(self):
++        yield from self._lines
++
++
++class _Stream:
++    def __init__(self, resp, seen, body):
++        self.resp = resp
++        seen.append(body)
++
++    def __enter__(self):
++        return self.resp
++
++    def __exit__(self, *a):
++        return False
++
++
++def _ok(text):
++    chunk = {"choices": [{"delta": {"content": text}}]}
++    return _Resp(200, [f"data: {json.dumps(chunk)}", "data: [DONE]"])
++
++
++@pytest.fixture
++def provider(monkeypatch):
++    monkeypatch.setenv("ULTRON_PROVIDER", "custom")
++    monkeypatch.setenv("ULTRON_API_BASE", URL)
++    monkeypatch.setenv("ULTRON_API_KEY", "test")
++    monkeypatch.setattr(b.time, "sleep", lambda s: None)
++    b._LAST_FAIL["why"] = ""
++
++
++def _run(monkeypatch, responses, model="m1"):
++    seen: list[dict] = []
++    queue = list(responses)
++
++    def stream(method, url, json=None, headers=None, timeout=None):
++        seen.append({"timeout": timeout})
++        return _Stream(queue.pop(0), seen, json)
++
++    monkeypatch.setattr(b.httpx, "stream", stream)
++    gen = b._chat_stream([{"role": "user", "content": "selam"}], model=model)
++    out = []
++    try:
++        while True:
++            out.append(next(gen))
++    except StopIteration as stop:
++        return "".join(out), stop.value, seen
++
++
++def test_rate_limit_is_retried(provider, monkeypatch):
++    text, msg, seen = _run(
++        monkeypatch, [_Resp(429, headers={"retry-after": "1"}), _ok("Merhaba")]
++    )
++    assert text == "Merhaba"
++    assert msg["content"] == "Merhaba"
++
++
++def test_rejected_tools_are_dropped(provider, monkeypatch):
++    text, _msg, seen = _run(monkeypatch, [_Resp(400), _ok("Tamam")])
++    bodies = [s for s in seen if "messages" in s]
++    assert "tools" in bodies[0] and "tools" not in bodies[1]
++    assert text == "Tamam"
++
++
++def test_local_model_gets_long_wait(monkeypatch):
++    monkeypatch.delenv("ULTRON_BRAIN_READ_S", raising=False)
++    assert b._read_s("http://127.0.0.1:8090/v1/chat/completions") == 180
++    assert b._read_s("https://api.groq.com/openai/v1/chat/completions") == 20
++    monkeypatch.setenv("ULTRON_BRAIN_READ_S", "45")
++    assert b._read_s("https://api.groq.com/openai/v1/chat/completions") == 45
++
++
++def test_bad_key_is_explained_in_turkish(provider, monkeypatch):
++    monkeypatch.setenv("ULTRON_LANG", "tr-TR")
++    monkeypatch.setattr(
++        b, "_local", lambda m: (_ for _ in ()).throw(httpx.ConnectError("no ollama"))
++    )
++    with pytest.raises(httpx.HTTPStatusError):
++        _run(monkeypatch, [_Resp(401)])
++    assert b._LAST_FAIL["why"] == "key"
++    assert "API anahtarı" in b.fail_text()
++
++
++def test_local_provider_does_not_fall_to_ollama(monkeypatch):
++    monkeypatch.setenv("ULTRON_PROVIDER", "custom")
++    monkeypatch.setenv("ULTRON_API_BASE", "http://127.0.0.1:8090/v1")
++    called = []
++    monkeypatch.setattr(b, "_local", lambda m: called.append(1))
++    with pytest.raises(httpx.HTTPStatusError):
++        _run(monkeypatch, [_Resp(500)])
++    assert not called
++    assert b._LAST_FAIL["why"] == "server"
 diff --git a/tests/server/test_ultron_reply_events.py b/tests/server/test_ultron_reply_events.py
 index e0d6338..d84a750 100644
 --- a/tests/server/test_ultron_reply_events.py

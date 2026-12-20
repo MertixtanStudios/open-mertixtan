@@ -71,7 +71,7 @@ jobs:
         run: |
           Set-Location "$env:USERPROFILE\OpenUltron"
           uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser --extra dev
-          uv run pytest -q -p no:cacheprovider tests/test_pc_access.py tests/test_pilot_mode.py tests/test_desktop_widget_dpi.py tests/server/test_ultron_reply_events.py tests/server/test_pending_expiry.py
+          uv run pytest -q -p no:cacheprovider tests/test_pc_access.py tests/test_pilot_mode.py tests/test_desktop_widget_dpi.py tests/server/test_ultron_reply_events.py tests/server/test_brain_failures.py tests/server/test_pending_expiry.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
           uv run python -c "import ultron.ultron_desktop as d; d.load_env(); print('desktop import ok', d._TR, d._STT_LANG)"
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -89,6 +89,30 @@ jobs:
             -Headers @{ Authorization = "Bearer $((Get-Content (Join-Path $env:LOCALAPPDATA 'MIMO-Yerel\anahtar.txt') -Raw).Trim())" } -Body $govde -TimeoutSec 600
           Write-Host "MIMO 2B cevap: $($r.choices[0].message.content)"
           Get-Content "$env:USERPROFILE\.openjarvis\cloud-keys.env" | ForEach-Object { ($_ -split '=')[0] }
+
+      - name: Sohbet testi (MIMO 2B ile Mertixtan'a gercek mesajlar)
+        continue-on-error: true
+        run: |
+          Set-Location "$env:USERPROFILE\OpenUltron"
+          $py = @'
+          import ultron.ultron_desktop as d
+          d.load_env()
+          from ultron.server import ultron_brain as b
+          bad = 0
+          for ask in ["selam", "yardımcı olma", "Salaklık yapmanı istemiyorum.", "Bugün nasılsın?"]:
+              b._LAST_FAIL["why"] = ""
+              try:
+                  out = "".join(p for p in b.reply_stream("ci", [{"role": "user", "content": ask}]) if isinstance(p, str))
+              except Exception as exc:
+                  out = "HATA: " + b.fail_text() + " (" + type(exc).__name__ + ")"
+                  bad += 1
+              print("Sen:", ask, "| Mertixtan:", out.strip()[:200])
+          raise SystemExit(bad)
+          '@
+          $py | Set-Content -Encoding UTF8 sohbet_testi.py
+          $env:PYTHONIOENCODING = 'utf-8'
+          uv run python sohbet_testi.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Paketle ve yayinla
         working-directory: mertixtan-exe
