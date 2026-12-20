@@ -8,7 +8,9 @@ param([switch]$Sessiz, [switch]$BaslatmaSorma)
 $KAYNAK = 'https://github.com/codeWithNitish01/OpenUltron.git'
 $TABAN  = '3fd7ad9bf5674bc1758ddd3f2faf1a9da2704c50'
 $YAMA   = Join-Path $PSScriptRoot 'mertixtan.patch'
-$YENI_DOSYALAR = @('src/ultron/server/pc_access.py', 'frontend/src/lib/gestures.ts', 'tests/test_pc_access.py')
+$YENI_DOSYALAR = @('src/ultron/server/pc_access.py', 'frontend/src/lib/gestures.ts', 'tests/test_pc_access.py', 'tests/server/test_brain_failures.py')
+# En yeni Mertixtan degisiklikleri (ayni depo); ulasilamazsa EXE icindeki surum kullanilir.
+$GUNCEL_YAMA = 'https://raw.githubusercontent.com/MertixtanStudios/open-mertixtan/main/mertixtan-exe/scripts/mertixtan.patch'
 
 function Gerekli($komut, $wingetId, $ad) {
   if (Get-Command $komut -ErrorAction SilentlyContinue) { Yaz "  $ad kurulu." Green; return }
@@ -62,6 +64,16 @@ git -C $HEDEF checkout --quiet -B mertixtan $TABAN
 if ($LASTEXITCODE -ne 0) { throw 'Surum degistirilemedi (git checkout).' }
 
 Yaz '[4/6] Mertixtan degisiklikleri uygulaniyor' Yellow
+$indirilen = Join-Path $env:TEMP 'mertixtan-guncel.patch'
+try {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Invoke-WebRequest -UseBasicParsing -Uri $GUNCEL_YAMA -OutFile $indirilen -TimeoutSec 60
+  if ((Get-Item $indirilen).Length -gt 10000) {
+    GitSessiz -C $HEDEF apply --cached --check --whitespace=nowarn $indirilen | Out-Null
+    if ($LASTEXITCODE -eq 0) { $YAMA = $indirilen; Yaz '  GitHub''daki en yeni surum kullaniliyor.' Green }
+    else { Yaz '  GitHub''daki surum uymadi; EXE icindeki surum kullaniliyor.' DarkYellow }
+  }
+} catch { Yaz '  GitHub''a ulasilamadi; EXE icindeki surum kullaniliyor.' DarkYellow }
 # Yama git dizinine (index) uygulanir: Windows'taki CRLF satir sonlari sorun cikarmaz.
 git -C $HEDEF apply --cached --check --whitespace=nowarn $YAMA
 if ($LASTEXITCODE -ne 0) { throw 'Yama uygulanamiyor (git apply --check).' }
