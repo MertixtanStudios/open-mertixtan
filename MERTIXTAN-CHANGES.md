@@ -26,7 +26,8 @@ Added:
 - `tests/test_pc_access.py`, `tests/server/test_brain_failures.py`.
 - `android/`: the Open Mertixtan phone app (Kotlin, no dependencies): Turkish chat with Gemini, Groq or your own
   OpenAI-compatible server, speech in through the system's own recognizer, speech out through Android's voice.
-  It only asks for the Internet permission and cannot control the phone.
+  Pilot (the phone version of the Windows Pilot) uses the Android accessibility service, which the user turns on
+  by hand; the microphone permission is asked only when the mic button is pressed.
 - `mertixtan-exe/`: the Windows launcher (Mertixtan.exe) and its install, settings and MIMO scripts.
 
 Removed from this repository: the upstream GitHub workflows, funding and code owner files,

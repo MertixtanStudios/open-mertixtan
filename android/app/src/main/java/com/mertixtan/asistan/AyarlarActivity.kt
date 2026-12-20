@@ -1,8 +1,13 @@
 package com.mertixtan.asistan
 
 import android.app.Activity
+import android.Manifest
 import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -22,6 +27,8 @@ class AyarlarActivity : Activity() {
     private lateinit var anahtar: EditText
     private lateinit var durum: TextView
     private var yukleniyor = true
+    private lateinit var pilotDurum: TextView
+    private lateinit var mikDurum: TextView
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -66,6 +73,62 @@ class AyarlarActivity : Activity() {
         }
         ic.addView(oku)
 
+        // ---- Pilot: telefonu senin adina kullanir (Windows'taki Pilot'un birebir karsiligi) ----
+        ic.addView(metin("Pilot", 18f, Renk.VURGU, true).apply { setPadding(0, dp(22), 0, dp(2)) })
+        ic.addView(metin(
+            "Pilot, sen istediğinde ekrandaki yazıları okur ve senin adına uygulama açar, dokunur, yazar, kaydırır. " +
+                "Windows'taki Pilot ile aynı komutları kullanır. Ekran yazıları, seçtiğin model sağlayıcısına gönderilir. " +
+                "Parola alanlarının içeriğini okumaz ve parola yazmaz. Silme, gönderme, ödeme gibi adımlarda ve Ayarlar / izin ekranlarında " +
+                "(Tam erişimde bile) her seferinde sana sorar. Ekranın üstündeki “Durdur” ile istediğin an durdurursun.",
+            12f, Renk.SOLUK
+        ).apply { setPadding(0, 0, 0, dp(8)) })
+
+        ic.addView(etiket("1) Erişilebilirlik izni (Pilot'un ekranı görmesi için)"))
+        pilotDurum = metin("", 13f, Renk.YAZI)
+        ic.addView(pilotDurum)
+        ic.addView(dugme("Erişilebilirlik ayarlarını aç") {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+        }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(6) })
+        ic.addView(metin(
+            "Orada “Mertixtan Pilot”u bul ve aç. Android 13 ve üstünde, APK'yı dışarıdan kurduysan anahtar gri olabilir: " +
+                "aşağıdaki “Uygulama bilgisi”ne gir, sağ üstteki ⋮ menüsünden “Kısıtlı ayarlara izin ver”i seç, sonra tekrar dene.",
+            11f, Renk.SOLUK
+        ).apply { setPadding(0, dp(4), 0, dp(4)) })
+        ic.addView(dugme("Uygulama bilgisi") {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        })
+
+        ic.addView(etiket("2) Mikrofon (konuşarak komut vermek için)"))
+        mikDurum = metin("", 13f, Renk.YAZI)
+        ic.addView(mikDurum)
+        ic.addView(dugme("Mikrofon izni ver") {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8)
+        }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(6) })
+
+        ic.addView(etiket("3) Telefon erişimi (Klavye ve fare erişiminin karşılığı)"))
+        val sev = Spinner(this)
+        sev.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, PilotSeviye.adlar)
+        sev.setSelection(depo.seviye)
+        sev.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, i: Int, id: Long) { depo.seviye = i }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        ic.addView(sev)
+        ic.addView(metin(
+            "Kapalı: Pilot hiçbir şey yapmaz. Yalnızca izle: yapmaz, sadece konuşur. Her adımda sor: her dokunuş, yazı ve uygulama açma için Evet/Hayır sorar (önerilen). " +
+                "Tam erişim: sormadan yapar; yalnızca silme/gönderme/ödeme gibi riskli adımlarda ve sistem ayarlarında yine sorar.",
+            11f, Renk.SOLUK
+        ).apply { setPadding(0, dp(4), 0, 0) })
+
+        ic.addView(CheckBox(this).apply {
+            text = "Ekran yazılarının seçtiğim model sağlayıcısına gönderilmesini kabul ediyorum"
+            setTextColor(Renk.YAZI)
+            isChecked = depo.pilotOnay
+            setOnCheckedChangeListener { _, v -> depo.pilotOnay = v }
+            setPadding(0, dp(12), 0, dp(4))
+        })
+        ic.addView(metin("Parola yazma: Android'de bilerek yok. Pilot parola alanını görmez ve yazmaz; parolayı sen yazarsın.", 11f, Renk.SOLUK))
+
         val satir = LinearLayout(this).apply { setPadding(0, dp(14), 0, 0) }
         satir.addView(dugme("Bağlantıyı dene") { dene() }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         satir.addView(dugme("Kaydet", true) { kaydet(true) }.apply {
@@ -93,6 +156,25 @@ class AyarlarActivity : Activity() {
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pilotYenile()
+    }
+
+    override fun onRequestPermissionsResult(kod: Int, izinler: Array<out String>, sonuc: IntArray) {
+        super.onRequestPermissionsResult(kod, izinler, sonuc)
+        pilotYenile()
+    }
+
+    private fun pilotYenile() {
+        val acik = PilotHizmeti.acikMi(this)
+        pilotDurum.text = if (acik) "✔ Açık: Mertixtan Pilot ekranı okuyabilir." else "✘ Kapalı: Pilot ekranı göremez. Aşağıdan aç."
+        pilotDurum.setTextColor(if (acik) Renk.VURGU else Renk.HATA)
+        val mik = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        mikDurum.text = if (mik) "✔ Mikrofon izni verildi (yalnızca 🎤'a basınca dinler)." else "✘ Mikrofon izni yok: yazarak kullanabilirsin."
+        mikDurum.setTextColor(if (mik) Renk.VURGU else Renk.SOLUK)
     }
 
     private fun etiket(t: String) = metin(t, 13f, Renk.SOLUK, true).apply { setPadding(0, dp(10), 0, dp(4)) }

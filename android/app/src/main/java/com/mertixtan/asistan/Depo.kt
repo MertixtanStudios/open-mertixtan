@@ -53,6 +53,19 @@ class Depo(ctx: Context) : Ayar {
         get() = p.getBoolean("sesliOku", true)
         set(v) = p.edit().putBoolean("sesliOku", v).apply()
 
+    /** Pilot erisim seviyesi (Windows'takiyle ayni): 0 Kapali, 1 Yalnizca izle, 2 Her adimda sor, 3 Tam. */
+    var seviye: Int
+        get() = p.getInt("seviye", PilotSeviye.SOR).coerceIn(0, 3)
+        set(v) = p.edit().putInt("seviye", v.coerceIn(0, 3)).apply()
+    /** Ekran icerigi secilen modele gonderilir: bunu kullanici bilerek kabul etmeden Pilot calismaz. */
+    var pilotOnay: Boolean
+        get() = p.getBoolean("pilotOnay", false)
+        set(v) = p.edit().putBoolean("pilotOnay", v).apply()
+    /** Sohbet ekraninda Pilot acik mi: acikken yazdigin / soyledigin istek Pilot'a gider. */
+    var pilotAcik: Boolean
+        get() = p.getBoolean("pilotAcik", false)
+        set(v) = p.edit().putBoolean("pilotAcik", v).apply()
+
     fun hazirMi(): Boolean = adres.isNotBlank() && model.isNotBlank() &&
         (!SAGLAYICILAR[saglayici].anahtar || anahtar.isNotBlank())
 }
@@ -129,18 +142,24 @@ object Api {
     }
 
     /** Tum sistem notlari tek mesajda ve basta: Qwen tabanli yerel modeller baska turlusunu reddeder. */
-    fun govde(depo: Ayar, sistem: String, gecmis: List<Pair<String, String>>, akis: Boolean): String {
+    fun govde(
+        depo: Ayar, sistem: String, gecmis: List<Pair<String, String>>, akis: Boolean,
+        sicaklik: Double = 0.6, enFazla: Int = 900
+    ): String {
         val m = JSONArray()
         m.put(JSONObject().put("role", "system").put("content", sistem))
         gecmis.forEach { (rol, metin) -> m.put(JSONObject().put("role", rol).put("content", metin)) }
         return JSONObject().put("model", depo.model).put("messages", m).put("stream", akis)
-            .put("temperature", 0.6).put("max_tokens", 900).toString()
+            .put("temperature", sicaklik).put("max_tokens", enFazla).toString()
     }
 
     /** Cevabi parca parca verir (akis); tamamlaninca tum metni dondurur. */
-    fun sohbet(depo: Ayar, sistem: String, gecmis: List<Pair<String, String>>, parca: (String) -> Unit): String {
+    fun sohbet(
+        depo: Ayar, sistem: String, gecmis: List<Pair<String, String>>,
+        sicaklik: Double = 0.6, enFazla: Int = 900, parca: (String) -> Unit
+    ): String {
         try {
-            val c = ac(depo, "/chat/completions", govde(depo, sistem, gecmis, true))
+            val c = ac(depo, "/chat/completions", govde(depo, sistem, gecmis, true, sicaklik, enFazla))
             kontrol(c)
             val tam = StringBuilder()
             BufferedReader(InputStreamReader(c.inputStream, Charsets.UTF_8)).use { r ->

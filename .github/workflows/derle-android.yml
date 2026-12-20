@@ -37,8 +37,12 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/aapt2 dump badging $APK | grep -E "^package|uses-permission|targetSdk|launchable"
           $BT/apksigner verify --verbose $APK | head -3
-          # Yalnizca INTERNET izni olmali
-          test "$($BT/aapt2 dump permissions $APK | grep -c 'uses-permission')" = "1"
+          # Yalnizca INTERNET ve RECORD_AUDIO izinleri olmali (baska hicbiri sessizce eklenmesin)
+          $BT/aapt2 dump permissions $APK | sed -n 's/.*name=.\([A-Za-z_.]*\).*/\1/p' | sort > izinler.txt
+          cat izinler.txt
+          printf 'android.permission.INTERNET\nandroid.permission.RECORD_AUDIO\n' | diff - <(grep '^android.permission' izinler.txt)
+          # Pilot hizmeti bildirilmis olmali
+          $BT/aapt2 dump xmltree --file AndroidManifest.xml $APK | grep -c BIND_ACCESSIBILITY_SERVICE
           mkdir -p ../cikti && cp $APK ../cikti/Mertixtan-Asistan.apk
           sha256sum ../cikti/Mertixtan-Asistan.apk
 

@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Yalnizca modele (Gemini, Groq ya da kendi sunucun) baglanmak icin. Mikrofon izni YOK: konusma tanima sistemin kendi penceresiyle acilir. -->
+    <!-- INTERNET: modele (Gemini, Groq ya da kendi sunucun) baglanmak icin. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- RECORD_AUDIO: yalnizca sen mikrofon dugmesine basinca, konusmani yaziya cevirmek icin. Sana sorulur. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- Pilot'un "ac" komutu icin: yuklu uygulamalarin listesi (ozel bir izin gerekmez) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -32,5 +40,19 @@
             android:exported="false"
             android:label="@string/ayarlar"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Pilot: ekrani okur, dokunur. Android bunu otomatik vermez; sen Ayarlar > Erisilebilirlik'ten acarsin. -->
+        <service
+            android:name=".PilotHizmeti"
+            android:exported="false"
+            android:label="Mertixtan Pilot"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/pilot_hizmeti" />
+        </service>
     </application>
 </manifest>

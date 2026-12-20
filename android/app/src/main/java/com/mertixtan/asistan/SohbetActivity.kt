@@ -2,9 +2,14 @@ package com.mertixtan.asistan
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Button
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
@@ -24,10 +29,14 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
     private var ttsHazir = false
     private val gecmis = mutableListOf<Pair<String, String>>()
     private var calisiyor = false
+    private lateinit var pilotDugme: Button
+    private lateinit var mikDugme: Button
+    private var taniyici: SpeechRecognizer? = null
+    private var dinliyor = false
 
     private val sistem = "Sen Mertixtan'sın; Mertixtan Studios'un yaptığı bir yapay zekâ asistansın. " +
         "Her zaman doğal, kısa ve nazik Türkçe cevap ver. Kendine asla Ultron ya da başka bir model adı verme. " +
-        "Bu telefonda bilgisayarı kontrol edemezsin; bilmediğin bir şeyi uydurma."
+        "Telefonu yalnızca Pilot açıkken ve kullanıcı izin verdiyse kontrol edebilirsin; şu an sohbet ediyorsun. Bilmediğin bir şeyi uydurma."
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -46,6 +55,8 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
             addView(metin("Open Mertixtan · Mertixtan Studios", 11f, Renk.SOLUK))
         }
         ust.addView(baslik, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        pilotDugme = dugme("") { pilotDegistir() }
+        ust.addView(pilotDugme)
         ust.addView(dugme("Temizle") { gecmis.clear(); liste.removeAllViews(); karsila() })
         ust.addView(dugme("⚙ Ayarlar") { startActivity(Intent(this, AyarlarActivity::class.java)) }.apply {
             (layoutParams as? LinearLayout.LayoutParams)?.leftMargin = dp(8)
@@ -66,19 +77,59 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
             imeOptions = EditorInfo.IME_ACTION_SEND
         }
         alt.addView(kutu, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        alt.addView(dugme("🎤") { konus() }.apply {
+        mikDugme = dugme("🎤") { konus() }.apply {
             (layoutParams as? LinearLayout.LayoutParams)?.leftMargin = dp(8)
-        })
+        }
+        alt.addView(mikDugme)
         alt.addView(dugme("Gönder", true) { gonder() }.apply {
             (layoutParams as? LinearLayout.LayoutParams)?.leftMargin = dp(8)
         })
         kok.addView(alt)
         setContentView(kok)
+        pilotYaz()
         karsila()
+    }
+
+    private fun pilotYaz() {
+        pilotDugme.text = if (depo.pilotAcik) "● Pilot" else "○ Pilot"
+        pilotDugme.setTextColor(if (depo.pilotAcik) Renk.VURGU else Renk.SOLUK)
+    }
+
+    /** Pilot'u acar/kapatir. Acmadan once izinler ve onay eksikse Ayarlar'a goturur. */
+    private fun pilotDegistir() {
+        if (depo.pilotAcik) {
+            depo.pilotAcik = false
+            PilotHizmeti.durdur()
+            pilotYaz()
+            balon("Pilot kapandı. Artık yalnızca sohbet ediyorum.", false)
+            return
+        }
+        val eksik = when {
+            !PilotHizmeti.acikMi(this) -> "Pilot için Erişilebilirlik izni gerekli."
+            !depo.pilotOnay -> "Pilot'u kullanmak için onay vermelisin."
+            depo.seviye <= PilotSeviye.IZLE -> "Telefon erişimi '${PilotSeviye.adlar[depo.seviye]}'."
+            else -> null
+        }
+        if (eksik != null) {
+            Toast.makeText(this, "$eksik Ayarlar > Pilot bölümünden düzelt.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, AyarlarActivity::class.java))
+            return
+        }
+        depo.pilotAcik = true
+        pilotYaz()
+        balon("Pilot açık. Telefonda ne yapmamı istediğini yaz ya da 🎤 ile söyle. Çalışırken ekranın üstündeki “Durdur” düğmesiyle beni durdurabilirsin.", false)
+    }
+
+    override fun onPause() {
+        PilotKutu.dinleyici = null
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        pilotYaz()
+        PilotKutu.dinleyici = { t -> balon(t, false) }
+        PilotKutu.bosalt()
         if (!depo.hazirMi()) {
             Toast.makeText(this, "Önce Ayarlar'dan bir model ve (gerekiyorsa) API anahtarı seç.", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, AyarlarActivity::class.java))
@@ -115,6 +166,7 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun sor(t: String) {
+        if (depo.pilotAcik) { pilotIstegi(t); return }
         calisiyor = true
         tts?.stop()
         balon(t, true)
@@ -145,9 +197,84 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    // -- Konusma tanima: sistemin kendi penceresi; uygulamaya mikrofon izni verilmez --------------------------
+    /** Pilot acikken istek Pilot'a gider; cevaplar PilotKutu uzerinden bu ekrana duser. */
+    private fun pilotIstegi(t: String) {
+        balon(t, true)
+        val hata = PilotHizmeti.baslat(this, t)
+        if (hata != null) { balon(hata, false, true); return }
+        balon("Pilot çalışıyor…", false)
+        // uygulama arka plana gecer: Pilot'un ilk komutu (genelde bir uygulama acmak) onde calissin
+        kutu.postDelayed({ if (PilotHizmeti.calisiyorMu()) moveTaskToBack(true) }, 700)
+    }
+
+    // -- Konusma tanima: mikrofon izni yalnizca sen 🎤'a basinca, aciklamasiyla istenir --------------------------
 
     private fun konus() {
+        if (dinliyor) { taniyici?.stopListening(); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Mikrofon izni")
+                .setMessage("Konuşmanı yazıya çevirmek için mikrofona ihtiyaç var. Mikrofon yalnızca 🎤'a bastığın sürece dinler; ses kaydedilmez ve saklanmaz. Android'in konuşma tanıma servisi çözer.")
+                .setPositiveButton("İzin ver") { _, _ -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8) }
+                .setNegativeButton("Vazgeç", null).show()
+            return
+        }
+        dinle()
+    }
+
+    override fun onRequestPermissionsResult(kod: Int, izinler: Array<out String>, sonuc: IntArray) {
+        super.onRequestPermissionsResult(kod, izinler, sonuc)
+        if (kod == 8) {
+            if (sonuc.firstOrNull() == PackageManager.PERMISSION_GRANTED) dinle()
+            else Toast.makeText(this, "Mikrofon izni verilmedi. Yazarak devam edebilirsin.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun dinle() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { sistemPenceresi(); return }
+        taniyici?.destroy()
+        val r = SpeechRecognizer.createSpeechRecognizer(this)
+        taniyici = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) { dinliyor = true; mikDugme.text = "⏹"; kutu.hint = "Dinliyorum…" }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(t: Int, p: Bundle?) {}
+            override fun onPartialResults(p: Bundle?) {
+                p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { kutu.setText(it) }
+            }
+            override fun onError(h: Int) {
+                bitti()
+                val m = when (h) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Seni duyamadım. Tekrar dener misin?"
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni yok."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Konuşma tanıma için internet gerekiyor olabilir."
+                    SpeechRecognizer.ERROR_CLIENT -> return
+                    else -> "Konuşma tanıma çalışmadı (kod $h)."
+                }
+                Toast.makeText(this@SohbetActivity, m, Toast.LENGTH_SHORT).show()
+            }
+            override fun onResults(p: Bundle?) {
+                bitti()
+                val t = p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                if (t.isEmpty() || calisiyor) return
+                kutu.setText("")
+                if (!depo.hazirMi()) { startActivity(Intent(this@SohbetActivity, AyarlarActivity::class.java)); return }
+                sor(t)
+            }
+            private fun bitti() { dinliyor = false; mikDugme.text = "🎤"; kutu.hint = "Bir şey yaz…" }
+        })
+        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        })
+    }
+
+    /** Konusma tanima servisi yoksa sistemin kendi penceresi. */
+    private fun sistemPenceresi() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
@@ -188,6 +315,7 @@ class SohbetActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        taniyici?.destroy()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()

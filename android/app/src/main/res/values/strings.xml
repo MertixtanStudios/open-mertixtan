@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Mertixtan</string>
     <string name="ayarlar">Ayarlar</string>
+    <string name="pilot_aciklama">Mertixtan Pilot, sen Pilot ile bir istek verdiğinde ekrandaki yazıları okur ve senin adına dokunur, yazar, kaydırır, uygulama açar. Yalnızca sen isteyince çalışır; Ayarlardan seviyesini seçebilir, her adımda onay isteyebilirsin. Parola alanlarının içeriğini okumaz, parola yazmaz. Okunan ekran yazıları, seçtiğin model sağlayıcısına gönderilir.</string>
 </resources>

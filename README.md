@@ -28,11 +28,17 @@ işi olan istekler Pilot'a kendiliğinden gider.
 
 [Releases](https://github.com/MertixtanStudios/open-mertixtan/releases/tag/mertixtan-apk) sayfasından
 **Mertixtan-Asistan.apk** dosyasını indirip kur ("bilinmeyen kaynaklardan yükleme" izni istenebilir).
-Türkçe sohbet eder; **Ayarlar**'dan Gemini, Groq ya da kendi sunucunu (OpenAI uyumlu) seçersin,
-anahtarı yapıştırırsın, "Modelleri getir" ile modeli seçersin. 🎤 ile konuşabilir, cevapları sesli dinleyebilirsin.
-Uygulama yalnızca İnternet izni ister; mikrofon izni istemez (konuşma tanıma sistemin kendi penceresiyle açılır).
-Telefonda **Pilot yoktur**: telefonu kontrol etmez. Her derlemede yeni bir imza anahtarı kullanıldığı için
-güncellerken önce eski sürümü kaldırman gerekir.
+
+- **Sohbet:** Türkçe; Ayarlar'dan Gemini, Groq ya da kendi sunucunu (OpenAI uyumlu) seç, anahtarı yapıştır, "Modelleri getir".
+- **Pilot (Windows'taki Pilot'un telefondaki karşılığı):** Aynı komut dili (`open`, `click`, `type`, `press`, `scroll`, `wait`, `say`, `done`),
+  aynı erişim seviyeleri (Kapalı / Yalnızca izle / Her adımda sor / Tam erişim). Ekranı Android **Erişilebilirlik** hizmetiyle okur ve
+  dokunur; bu izni Android otomatik vermez, Ayarlar > Pilot bölümünden kendin açarsın. Sohbet ekranındaki **Pilot** düğmesiyle açılır,
+  ekranın üstünde **Durdur** düğmesi çıkar. Parola alanlarını görmez ve parola yazmaz. Silme, gönderme, ödeme gibi adımlarda, sistem ayarlarında
+  ve izin ekranlarında Tam erişimde bile her seferinde sorar. Ekran yazıları seçtiğin model sağlayıcısına gönderilir (ilk kullanımda onay istenir).
+- **Mikrofon:** 🎤'a basınca izin istenir; yalnızca basılıyken dinler.
+- **İzinler:** İnternet, mikrofon (sen basınca), Erişilebilirlik (sen açarsın). Başka izin yok.
+- **Yok:** el hareketleri (kamera) ve telefonda çalışan yerel MIMO modeli bu sürümde yok. MIMO, bilgisayarda yalnızca o bilgisayara açık çalışır.
+- Her derlemede yeni bir imza anahtarı kullanıldığı için güncellerken önce eski sürümü kaldırman gerekir.
 
 ## Özellikler
 
