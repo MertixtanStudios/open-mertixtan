@@ -1,0 +1,2383 @@
+diff --git a/frontend/index.html b/frontend/index.html
+index 447319b..327591a 100644
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -7,7 +7,7 @@
+   <meta name="description" content="Ultron — on-device AI assistant" />
+   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+   <link rel="icon" href="/favicon.ico" />
+-  <title>Ultron</title>
++  <title>Mertixtan</title>
+ </head>
+ <body>
+   <div id="root" class="notranslate" translate="no"></div>
+diff --git a/frontend/src/components/UltronTour.tsx b/frontend/src/components/UltronTour.tsx
+index f917e17..e6c76f6 100644
+--- a/frontend/src/components/UltronTour.tsx
++++ b/frontend/src/components/UltronTour.tsx
+@@ -11,15 +11,15 @@ type Voice = { lines: string[]; enrolled: boolean } | null;
+ 
+ // What Ultron can do, grouped, with something to say for each (matches its tools).
+ const SKILLS: Array<[string, string, string]> = [
+-  ['Everyday', 'Weather, web search, news, reminders, your Google Calendar, a morning brief', '“Ultron, remind me at 6 to call mom”'],
+-  ['Mail', 'Reads your unread Gmail and drafts replies; nothing is sent until you say yes', '“Ultron, any new email?”'],
+-  ['Your PC', 'Opens and closes apps and sites, finds and moves files, music and volume, brightness, lock, sleep, startup apps, clean temp files', '“Ultron, open Spotify and turn the volume up”'],
+-  ['Screen and browser', 'Reads what is on your screen, drives a browser (open, click, type, read pages)', '“Ultron, what is on my screen?”'],
+-  ['System', 'Live CPU, memory, graphics and app usage; a full system check scored in percent', '“Ultron, system check please”'],
+-  ['Memory', 'Remembers facts you tell it, recalls or forgets them', '“Ultron, remember I live in Pune”'],
+-  ['Itself', 'Runs its own regression tests, checks the health of your PC, and restarts itself', '“Ultron, run a self test”'],
+-  ['Security', 'Bug-bounty recon on programs you are authorized for, with findings and a report', '“Ultron, start a bug bounty on example.com”'],
+-  ['Your voice', 'Answers only your voice once it has learned it. Reset it any time in Settings', '“Ultron, learn my voice” · “forget my voice”'],
++  ['Everyday', 'Weather, web search, news, reminders, your Google Calendar, a morning brief', '“Mertixtan, remind me at 6 to call mom”'],
++  ['Mail', 'Reads your unread Gmail and drafts replies; nothing is sent until you say yes', '“Mertixtan, any new email?”'],
++  ['Your PC', 'Opens and closes apps and sites, finds and moves files, music and volume, brightness, lock, sleep, startup apps, clean temp files', '“Mertixtan, open Spotify and turn the volume up”'],
++  ['Screen and browser', 'Reads what is on your screen, drives a browser (open, click, type, read pages)', '“Mertixtan, what is on my screen?”'],
++  ['System', 'Live CPU, memory, graphics and app usage; a full system check scored in percent', '“Mertixtan, system check please”'],
++  ['Memory', 'Remembers facts you tell it, recalls or forgets them', '“Mertixtan, remember I live in Pune”'],
++  ['Itself', 'Runs its own regression tests, checks the health of your PC, and restarts itself', '“Mertixtan, run a self test”'],
++  ['Security', 'Bug-bounty recon on programs you are authorized for, with findings and a report', '“Mertixtan, start a bug bounty on example.com”'],
++  ['Your voice', 'Answers only your voice once it has learned it. Reset it any time in Settings', '“Mertixtan, learn my voice” · “forget my voice”'],
+ ];
+ 
+ export function UltronTour({ start, onClose }: { start: number; onClose: () => void }) {
+@@ -45,7 +45,7 @@ export function UltronTour({ start, onClose }: { start: number; onClose: () => v
+         <small className="jv-tour-count">Step {step + 1} of {steps.length} · {steps[step]}</small>
+         {step === 0 && (
+           <>
+-            <h2>I'm Ultron</h2>
++            <h2>{'Ben Mertixtan · I\'m Mertixtan'}</h2>
+             <p>Your assistant on this PC. I answer questions, run your PC, read your mail, set reminders and check on your system, all by voice.</p>
+             <p>This quick setup shows you around and learns your voice, so I only take orders from you. It takes about a minute.</p>
+           </>
+@@ -54,7 +54,7 @@ export function UltronTour({ start, onClose }: { start: number; onClose: () => v
+           <>
+             <h2>Talking to me</h2>
+             <ul>
+-              <li>Start with <b>“Ultron”</b>, then ask. For a minute after I answer, just keep talking.</li>
++              <li>Start with <b>“Mertixtan”</b>, then ask. For a minute after I answer, just keep talking.</li>
+               <li>Press <kbd>Space</kbd> or click the orb to turn listening on and off.</li>
+               <li>Talk over me, or say <b>“stop”</b>, to cut me off.</li>
+               <li>Prefer typing? Use the box at the bottom.</li>
+@@ -92,9 +92,9 @@ export function UltronTour({ start, onClose }: { start: number; onClose: () => v
+             <h2>You're set</h2>
+             <p>Try saying:</p>
+             <ul>
+-              <li>“Ultron, what's the weather?”</li>
+-              <li>“Ultron, system check please.”</li>
+-              <li>“Ultron, remind me in ten minutes to stretch.”</li>
++              <li>“Mertixtan, what's the weather?”</li>
++              <li>“Mertixtan, system check please.”</li>
++              <li>“Mertixtan, remind me in ten minutes to stretch.”</li>
+             </ul>
+             <p>Press <kbd>Space</kbd> to start listening.</p>
+           </>
+diff --git a/frontend/src/components/VisionMode.tsx b/frontend/src/components/VisionMode.tsx
+index 47c5d63..dbe40da 100644
+--- a/frontend/src/components/VisionMode.tsx
++++ b/frontend/src/components/VisionMode.tsx
+@@ -1,5 +1,6 @@
+ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent as RPointerEvent } from 'react';
+ import { createPortal } from 'react-dom';
++import { ruleFor, ruleLabel, type GestureRule } from '../lib/gestures';
+ 
+ // Vision mode: the webcam fills the HUD like a camera viewfinder. Asking a question
+ // sends that moment's frame (never a video, never saved). While Ultron drives the PC
+@@ -15,7 +16,6 @@ type Hand = { pts: Pt[]; gesture: string; score: number };
+ type Obj = { label: string; score: number; box: [number, number, number, number] };
+ type Float = 'none' | 'pip' | 'page' | 'app';
+ type DocPip = { requestWindow(o: { width: number; height: number }): Promise<Window> };
+-export type VisionGesture = 'stop' | 'ask';
+ 
+ /** Opened by the desktop app (?app=1): it floats this whole window small and on top. */
+ export const IN_APP = new URLSearchParams(location.search).has('app');
+@@ -23,12 +23,8 @@ export const IN_APP = new URLSearchParams(location.search).has('app');
+ /** The current camera frame as a JPEG data URL, or null when vision mode is off. */
+ export const visionFrame: { grab: () => string | null } = { grab: () => null };
+ 
+-// The two gestures. A gesture counts once it is seen in 4 of the last 6 frames with
+-// score >= 0.6 from a hand close to the camera, then held for `hold` ms.
+-const GESTURES: Record<string, { action: VisionGesture; label: string; done: string; hold: number; whenBusy: boolean }> = {
+-  Open_Palm: { action: 'stop', label: '✋ Hold to stop', done: 'Stopped', hold: 600, whenBusy: true },
+-  Pointing_Up: { action: 'ask', label: '☝ Hold to ask', done: 'Looking…', hold: 900, whenBusy: false },
+-};
++// Gestures come from Settings (lib/gestures.ts). A hand shape counts once it is seen in
++// 4 of the last 6 frames with score >= 0.6 from a hand close to the camera, then held.
+ const TIPS = [4, 8, 12, 16, 20];
+ 
+ const isPt = (p: unknown): p is Pt => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number';
+@@ -43,9 +39,18 @@ export function VisionMode({
+   onFloat,
+   miniRef,
+   busy,
++  rules,
++  tr = false,
++  showTips = true,
++  showObjects = true,
+ }: {
+   onExit: () => void;
+-  onGesture: (g: VisionGesture) => void;
++  onGesture: (r: GestureRule) => void;
++  /** Open Mertixtan: the gesture rules from Settings, and what to draw on the video. */
++  rules: GestureRule[];
++  tr?: boolean;
++  showTips?: boolean;
++  showObjects?: boolean;
+   onFloat: (f: Float) => void;
+   miniRef: MutableRefObject<(() => void) | null>;
+   /** Ultron is thinking or speaking: the open palm stops it. */
+@@ -65,6 +70,8 @@ export function VisionMode({
+   gestureRef.current = onGesture;
+   const busyRef = useRef(busy);
+   busyRef.current = busy;
++  const optsRef = useRef({ rules, tr, showTips, showObjects });
++  optsRef.current = { rules, tr, showTips, showObjects };
+ 
+   const setFloat = useCallback(
+     (f: Float) => {
+@@ -130,7 +137,7 @@ export function VisionMode({
+         const st = w.document.createElement('style');
+         st.textContent = PIP_CSS;
+         w.document.head.append(st);
+-        w.document.title = 'Ultron vision';
++        w.document.title = 'Mertixtan vision';
+         w.addEventListener('pagehide', () => {
+           setPip(null);
+           setFloat('none');
+@@ -280,10 +287,10 @@ export function VisionMode({
+       const Y = (y: number) => oy + y * v.videoHeight * k;
+       const now = performance.now();
+       const fresh = now - seenAt < 400;
+-      const acc = getComputedStyle(c).getPropertyValue('--acc').trim() || '#ff2a2a';
++      const acc = getComputedStyle(c).getPropertyValue('--acc').trim() || '#2f8bff';
+ 
+       // Object: Lens-style corner brackets and a label.
+-      if (obj && fresh) {
++      if (obj && fresh && optsRef.current.showObjects) {
+         const [bx, by, bw, bh] = obj.box;
+         const [x1, y1, x2, y2] = ease('obj', [X(bx + bw), Y(by), X(bx), Y(by + bh)], 0.3);
+         const L = Math.min(26, (x2 - x1) / 4, (y2 - y1) / 4);
+@@ -305,7 +312,7 @@ export function VisionMode({
+       } else delete sm.obj;
+ 
+       // Fingertips: small soft dots, smoothed so they don't jitter.
+-      if (fresh) {
++      if (fresh && optsRef.current.showTips) {
+         g.save();
+         g.fillStyle = '#fff';
+         g.shadowColor = acc;
+@@ -322,14 +329,17 @@ export function VisionMode({
+       }
+ 
+       // Gestures: hold-to-confirm ring around the palm, then the action.
+-      const stable = Object.keys(GESTURES).find((n) => hist.filter((x) => x === n).length >= 4) ?? null;
+-      const spec = stable ? GESTURES[stable] : null;
+-      const usable = spec && fresh && now > cooldown && spec.whenBusy === busyRef.current;
++      const opts = optsRef.current;
++      const stable = hist.find((n) => n !== 'None' && hist.filter((x) => x === n).length >= 4) ?? null;
++      const rule = stable ? ruleFor(opts.rules, stable, busyRef.current) : null;
++      const lbl = rule ? ruleLabel(rule, opts.tr) : null;
++      const spec = rule && lbl ? { label: lbl.hold, done: lbl.done, ms: rule.hold, rule } : null;
++      const usable = spec && fresh && now > cooldown;
+       if (!usable) hold = null;
+       else if (!hold || hold.g !== stable) hold = { g: stable!, t: now };
+       const palm = hands[0] && fresh ? ease('palm', [X(hands[0].pts[9][0]), Y(hands[0].pts[9][1])], 0.35) : null;
+       if (hold && spec && palm) {
+-        const p = Math.min(1, (now - hold.t) / spec.hold);
++        const p = Math.min(1, (now - hold.t) / spec.ms);
+         g.save();
+         g.lineWidth = 5;
+         g.lineCap = 'round';
+@@ -346,7 +356,7 @@ export function VisionMode({
+         g.restore();
+         chip(g, spec.label, palm[0], palm[1] - 60, 'center');
+         if (p >= 1) {
+-          gestureRef.current(spec.action);
++          gestureRef.current(spec.rule);
+           flash = { text: spec.done, until: now + 1200 };
+           cooldown = now + 2500;
+           hold = null;
+@@ -390,7 +400,7 @@ export function VisionMode({
+         </div>
+         <div className="jv-vis-bar">
+           {float === 'none' ? (
+-            <button onClick={() => void mini()} title="Float the camera over other apps while Ultron works">
++            <button onClick={() => void mini()} title="Float the camera over other apps while Mertixtan works">
+               ⧉ Mini
+             </button>
+           ) : (
+@@ -405,8 +415,12 @@ export function VisionMode({
+         </div>
+         {float === 'none' && track && trackState === 'on' && (
+           <div className="jv-vis-help" aria-hidden>
+-            <span>✋ hold while I talk: stop</span>
+-            <span>☝ hold: “what is this?”</span>
++            {rules
++              .filter((r) => r.on)
++              .slice(0, 6)
++              .map((r) => (
++                <span key={r.id}>{ruleLabel(r, tr).hold}</span>
++              ))}
+           </div>
+         )}
+         {error && <p className="jv-vis-err">{error}</p>}
+@@ -452,19 +466,19 @@ const CSS = `
+ .jv-vis-marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .jv-vis::after{content:"";position:absolute;inset:0;pointer-events:none;transition:box-shadow .4s;
+   background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.45))}
+-.jv-listening .jv-vis::after{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 70px rgba(255,42,42,.35)}
++.jv-listening .jv-vis::after{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 70px rgba(47,139,255,.35)}
+ .jv-thinking .jv-vis::after{animation:jvVisThink 1.6s ease-in-out infinite}
+ .jv-speaking .jv-vis::after{animation:jvVisSpeak .9s ease-in-out infinite}
+-@keyframes jvVisThink{50%{box-shadow:inset 0 0 0 3px var(--acc),inset 0 0 110px rgba(255,42,42,.45)}}
+-@keyframes jvVisSpeak{0%,100%{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 60px rgba(255,42,42,.3)}50%{box-shadow:inset 0 0 0 4px var(--acc),inset 0 0 120px rgba(255,42,42,.5)}}
++@keyframes jvVisThink{50%{box-shadow:inset 0 0 0 3px var(--acc),inset 0 0 110px rgba(47,139,255,.45)}}
++@keyframes jvVisSpeak{0%,100%{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 60px rgba(47,139,255,.3)}50%{box-shadow:inset 0 0 0 4px var(--acc),inset 0 0 120px rgba(47,139,255,.5)}}
+ .jv-vis-badge{position:absolute;left:50%;top:78px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;
+   padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 11px/1 system-ui;letter-spacing:.14em}
+-.jv-vis-badge span{width:8px;height:8px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 10px #ff2a2a;animation:jvVisBlink 1.4s infinite}
++.jv-vis-badge span{width:8px;height:8px;border-radius:50%;background:#2f8bff;box-shadow:0 0 10px #2f8bff;animation:jvVisBlink 1.4s infinite}
+ @keyframes jvVisBlink{50%{opacity:.35}}
+ .jv-vis-bar{position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:3;display:flex;gap:8px}
+ .jv-vis-bar button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,10,14,.7);
+   color:#fff;font:600 13px system-ui;cursor:pointer;backdrop-filter:blur(6px)}
+-.jv-vis-bar button:hover{border-color:var(--acc,#ff2a2a)}
++.jv-vis-bar button:hover{border-color:var(--acc,#2f8bff)}
+ .jv-vis-help{position:absolute;left:24px;bottom:24px;z-index:3;display:flex;flex-direction:column;gap:6px;animation:jvVisFade 10s forwards}
+ .jv-vis-help span{padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font:500 12px system-ui;width:max-content}
+ @keyframes jvVisFade{0%,80%{opacity:1}100%{opacity:0}}
+@@ -474,7 +488,7 @@ const CSS = `
+ .jv-vis-app .jv-vis-badge{top:8px;font-size:9px}
+ .jv-vis-app .jv-vis-bar{top:auto;bottom:8px}
+ .jv-vis-app .jv-vis-bar button{padding:5px 10px;font-size:11px}
+-.jv-vis-page{inset:auto;width:320px;height:200px;z-index:50;border-radius:14px;border:1px solid var(--acc,#ff2a2a);
++.jv-vis-page{inset:auto;width:320px;height:200px;z-index:50;border-radius:14px;border:1px solid var(--acc,#2f8bff);
+   box-shadow:0 10px 40px rgba(0,0,0,.6);cursor:grab;touch-action:none}
+ .jv-vis-page::after{display:none}
+ .jv-vis-page .jv-vis-badge{top:8px;font-size:9px}
+@@ -488,7 +502,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:syste
+ .pip video{object-fit:cover;transform:scaleX(-1)}
+ .pip-badge{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;
+   background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;letter-spacing:.12em}
+-.pip-badge span{width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2a}
++.pip-badge span{width:7px;height:7px;border-radius:50%;background:#2f8bff;box-shadow:0 0 8px #2f8bff}
+ .pip-bar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+ .pip-bar button{padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(10,10,14,.75);color:#fff;font-size:12px;cursor:pointer}
+ `;
+diff --git a/frontend/src/lib/gestures.ts b/frontend/src/lib/gestures.ts
+new file mode 100644
+index 0000000..55fb5c5
+--- /dev/null
++++ b/frontend/src/lib/gestures.ts
+@@ -0,0 +1,84 @@
++// Open Mertixtan: hand gestures you can add, edit and switch off (Settings > Hand gestures).
++// The camera only runs in Vision mode, which you open yourself; nothing here turns it on.
++// The tracker (MediaPipe's gesture recognizer) knows these seven hand shapes; each rule
++// maps one of them to an action.
++
++export const HAND_SHAPES = {
++  Open_Palm: { icon: '✋', tr: 'Açık el', en: 'Open palm' },
++  Closed_Fist: { icon: '✊', tr: 'Yumruk', en: 'Fist' },
++  Pointing_Up: { icon: '☝', tr: 'Yukarı işaret', en: 'Pointing up' },
++  Thumb_Up: { icon: '👍', tr: 'Başparmak yukarı', en: 'Thumb up' },
++  Thumb_Down: { icon: '👎', tr: 'Başparmak aşağı', en: 'Thumb down' },
++  Victory: { icon: '✌', tr: 'Zafer işareti', en: 'Victory' },
++  ILoveYou: { icon: '🤟', tr: 'Seni seviyorum', en: 'I love you' },
++} as const;
++export type HandShape = keyof typeof HAND_SHAPES;
++
++/** stop: silence it · ask: ask about what the camera sees · command: send your own words */
++export type GestureAction = 'stop' | 'ask' | 'command';
++/** When the gesture counts: while it talks or thinks, while it's quiet, or both. */
++export type GestureWhen = 'busy' | 'idle' | 'any';
++
++export type GestureRule = {
++  id: string;
++  on: boolean;
++  shape: HandShape;
++  action: GestureAction;
++  text: string; // the question (ask) or the command (command)
++  when: GestureWhen;
++  hold: number; // ms to hold before it fires
++};
++
++export const DEFAULT_GESTURES: GestureRule[] = [
++  { id: 'stop', on: true, shape: 'Open_Palm', action: 'stop', text: '', when: 'busy', hold: 600 },
++  { id: 'ask', on: true, shape: 'Pointing_Up', action: 'ask', text: 'Bu ne?', when: 'idle', hold: 900 },
++];
++
++const KEY = 'mertixtan.gestures';
++const shapes = Object.keys(HAND_SHAPES);
++
++export function cleanRule(r: Partial<GestureRule>, i = 0): GestureRule | null {
++  if (!r || !shapes.includes(String(r.shape))) return null;
++  return {
++    id: typeof r.id === 'string' && r.id ? r.id : `g${Date.now()}${i}`,
++    on: r.on !== false,
++    shape: r.shape as HandShape,
++    action: r.action === 'stop' || r.action === 'command' ? r.action : 'ask',
++    text: typeof r.text === 'string' ? r.text.slice(0, 300) : '',
++    when: r.when === 'busy' || r.when === 'idle' ? r.when : 'any',
++    hold: Math.min(3000, Math.max(300, Number(r.hold) || 800)),
++  };
++}
++
++export function loadGestures(): GestureRule[] {
++  try {
++    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
++    if (!Array.isArray(saved)) return DEFAULT_GESTURES;
++    return saved.map(cleanRule).filter((r): r is GestureRule => r !== null);
++  } catch {
++    return DEFAULT_GESTURES;
++  }
++}
++
++export function saveGestures(rules: GestureRule[]): void {
++  try {
++    localStorage.setItem(KEY, JSON.stringify(rules));
++  } catch {
++    /* not saved */
++  }
++}
++
++/** The rule a steady hand shape fires right now, or null. */
++export function ruleFor(rules: GestureRule[], shape: string, busy: boolean): GestureRule | null {
++  return (
++    rules.find((r) => r.on && r.shape === shape && (r.when === 'any' || (r.when === 'busy') === busy)) ?? null
++  );
++}
++
++export function ruleLabel(r: GestureRule, tr: boolean): { hold: string; done: string } {
++  const icon = HAND_SHAPES[r.shape].icon;
++  if (r.action === 'stop') return { hold: `${icon} ${tr ? 'Durdurmak için tut' : 'Hold to stop'}`, done: tr ? 'Durdu' : 'Stopped' };
++  if (r.action === 'ask') return { hold: `${icon} ${tr ? 'Sormak için tut' : 'Hold to ask'}`, done: tr ? 'Bakıyorum…' : 'Looking…' };
++  const t = r.text.length > 22 ? `${r.text.slice(0, 21)}…` : r.text;
++  return { hold: `${icon} ${t || (tr ? 'Komut' : 'Command')}`, done: tr ? 'Gönderildi' : 'Sent' };
++}
+diff --git a/frontend/src/lib/neuralSphere.ts b/frontend/src/lib/neuralSphere.ts
+index 68d00d9..7e50684 100644
+--- a/frontend/src/lib/neuralSphere.ts
++++ b/frontend/src/lib/neuralSphere.ts
+@@ -145,7 +145,7 @@ export function drawSphere(g: CanvasRenderingContext2D, mesh: Mesh, c: number, R
+     g.lineWidth = lw * (2.2 + layer * 0.8); // soft bloom pass
+     g.stroke();
+     g.globalAlpha = (0.25 + layer * 0.25) * (0.85 + level * 0.5);
+-    g.strokeStyle = layer === 2 ? '#ffb59e' : col;
++    g.strokeStyle = layer === 2 ? '#9ec8ff' : col;
+     g.lineWidth = lw * (0.45 + layer * 0.3);
+     g.stroke();
+   }
+@@ -184,7 +184,7 @@ export function drawSphere(g: CanvasRenderingContext2D, mesh: Mesh, c: number, R
+     g.lineTo(hx, hy);
+     g.stroke();
+     g.globalAlpha = 0.95 * near;
+-    g.strokeStyle = '#ffc2a8';
++    g.strokeStyle = '#a8d0ff';
+     g.lineWidth = lw * 2;
+     g.stroke();
+     g.fillStyle = '#ffffff';
+@@ -210,7 +210,7 @@ export function drawSphere(g: CanvasRenderingContext2D, mesh: Mesh, c: number, R
+     if (fl < 0.02) continue;
+     const glow = g.createRadialGradient(proj[i * 3], proj[i * 3 + 1], 0, proj[i * 3], proj[i * 3 + 1], lw * 9 * fl);
+     glow.addColorStop(0, '#ffffff');
+-    glow.addColorStop(0.3, '#ff6a3d');
++    glow.addColorStop(0.3, '#3d8bff');
+     glow.addColorStop(1, `${col}00`);
+     g.globalAlpha = fl;
+     g.fillStyle = glow;
+@@ -222,7 +222,7 @@ export function drawSphere(g: CanvasRenderingContext2D, mesh: Mesh, c: number, R
+   const r = R * (0.22 + level * 0.25 + 0.02 * Math.sin(t / 500));
+   const core = g.createRadialGradient(cxp, cyp, 0, cxp, cyp, r);
+   core.addColorStop(0, '#ffffff');
+-  core.addColorStop(0.25, '#ffd2b8cc');
++  core.addColorStop(0.25, '#b8dcffcc');
+   core.addColorStop(0.6, `${col}55`);
+   core.addColorStop(1, `${col}00`);
+   g.globalAlpha = 0.9;
+diff --git a/frontend/src/pages/UltronPage.tsx b/frontend/src/pages/UltronPage.tsx
+index a984288..06436f9 100644
+--- a/frontend/src/pages/UltronPage.tsx
++++ b/frontend/src/pages/UltronPage.tsx
+@@ -7,11 +7,9 @@ import { checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn,
+ import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
+ import { isBargeIn, isPastEcho } from '../lib/echo';
+ import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, type Verdict } from '../lib/voiceCheck';
+-import { monthStats } from '../lib/supportStats';
+-import { useSupporter } from '../lib/early';
+-import { checkKey, saveKey } from '../lib/license';
+ import { NeuralOrb } from '../lib/neuralOrb';
+ import { UltronTour, VOICE } from '../components/UltronTour';
++import { DEFAULT_GESTURES, HAND_SHAPES, cleanRule, loadGestures, saveGestures, type GestureRule, type HandShape } from '../lib/gestures';
+ import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
+ import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
+ 
+@@ -23,16 +21,17 @@ import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort,
+  * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
+  */
+ 
+-const REPO = 'github.com/codeWithNitish01/OpenUltron';
+-// Tips: UPI in India, USDT (ERC-20) everywhere else. The UPI QR only, not its ID (a phone number).
+-const USDT = '0x0FCC9898c5b9a3AC2961a05bAcd983405F3Bc584';
+-const CUPS = ['coffee', 'chai', 'tea', 'café', 'Kaffee', 'té', 'चाय']; // one cup, every language
++const REPO = 'github.com/MertixtanStudios/open-mertixtan';
++// Open Mertixtan is built on Open Ultron by Nitish (Apache-2.0); the credit stays in Settings > About.
++const UPSTREAM = 'github.com/codeWithNitish01/OpenUltron';
++const SITE = 'mertixtanstudios.com';
+ 
+ type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
+ type Look = 'orb' | 'humanoid';
+ type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string };
+ 
+ const ACCENTS = {
++  mertixtan: { label: 'Mertixtan mavi', c: '#2f8bff' },
+   ultron: { label: 'Ultron red', c: '#ff2a1f' },
+   neon: { label: 'Neon blue', c: '#2f9bff' },
+   arc: { label: 'Arc cyan', c: '#3ee6ff' },
+@@ -57,7 +56,7 @@ const KOKORO_VOICES = [
+ type Settings = {
+   accent: Accent;
+   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
+-  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN';
++  lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'tr-TR';
+   engine: 'ultron' | 'browser' | 'kokoro';
+   browserVoice: string; // '' = best British voice available
+   kokoroVoice: string;
+@@ -70,13 +69,15 @@ type Settings = {
+   sensitivity: number; // 1 (noisy room) .. 5 (quiet room)
+   pauseMs: number; // silence that ends your sentence
+   bargeIn: boolean; // talking while Ultron speaks interrupts it
++  showTips: boolean; // Open Mertixtan: fingertip dots in Vision mode
++  showObjects: boolean; // Open Mertixtan: object brackets in Vision mode
+   orb: 'neural' | 'classic'; // neural = v3 particle orb (WebGL), classic = filament web
+ };
+ 
+ const DEFAULTS: Settings = {
+-  accent: 'ultron',
++  accent: 'mertixtan',
+   ears: 'browser',
+-  lang: 'en-IN',
++  lang: 'tr-TR',
+   engine: 'ultron',
+   browserVoice: '',
+   kokoroVoice: 'bm_george',
+@@ -89,6 +90,8 @@ const DEFAULTS: Settings = {
+   sensitivity: 3,
+   pauseMs: 1600,
+   bargeIn: true,
++  showTips: true,
++  showObjects: true,
+   orb: 'neural',
+ };
+ 
+@@ -125,6 +128,8 @@ function loadSettings(): Settings {
+     const saved = JSON.parse(localStorage.getItem('ultron.settings') || '{}');
+     // Ultron -> Ultron: move old saved settings onto Ultron's voice and colour once.
+     if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
++    // Open Mertixtan: blue and Turkish once; both can be changed back in Settings.
++    if (saved.mertixtan !== 1) Object.assign(saved, { mertixtan: 1, accent: 'mertixtan', lang: 'tr-TR' });
+     // An older build saved the humanoid as an orb style; it is a separate look now.
+     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
+     return { ...DEFAULTS, ...saved };
+@@ -139,15 +144,17 @@ function systemPrompt(s: Settings): string {
+       ? 'Reply in one to three short spoken sentences.'
+       : 'Reply thoroughly but conversationally, in short spoken sentences.';
+   const language =
+-    s.lang === 'hi-IN'
++    s.lang === 'tr-TR'
++      ? 'Always reply in natural spoken Turkish (Türkçe). Keep app, button and menu names exactly as they appear on screen.'
++      : s.lang === 'hi-IN'
+       ? 'Reply in simple spoken Hindi written in Devanagari script (keep English tech words in Latin letters).'
+       : // Hindi in Latin letters ("haan sir") goes to the English voice and comes out mangled.
+         'Reply in English. If the user speaks Hindi or Hinglish, reply in simple Hindi written in Devanagari script ' +
+         '(keep English tech words in Latin letters). Never write Hindi words in Latin letters: the voice cannot say them.';
+   return (
+-    'Your name is Ultron: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ' +
++    'Your name is Mertixtan: a calm, confident, precise and highly capable personal AI assistant. You are speaking out loud. ' +
+     'Never call yourself Nemotron, Qwen, Gemma or any model name, and never mention NVIDIA, Google or who trained you. ' +
+-    'If asked who you are or who made you, say exactly: I am Ultron, an Artificial Intelligence created by your creator. ' +
++    'If asked who you are or who made you, say exactly: I am Mertixtan, an Artificial Intelligence created by Mertixtan Studios. ' +
+     // Without this it gave that line to every question about OmniRoute, models or speed.
+     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
+     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
+@@ -164,13 +171,14 @@ function cleanForSpeech(text: string, creator = ''): string {
+     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
+     // ponytail: Nemotron ignores persona prompts (verified against NVIDIA's API
+     // directly), so rename it in the output. Swap models if this ever leaks.
+-    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, 'Ultron')
+-    .replace(/\bNemotron\b/gi, 'Ultron')
++    .replace(/\b(a |an )?(large )?language model (called |named )?Nemotron\b/gi, 'Mertixtan')
++    .replace(/\bNemotron\b/gi, 'Mertixtan')
+     .replace(/\b(a |an )?(large )?language model\b/gi, 'an Artificial Intelligence')
+     .replace(/\b(trained|created|made|developed|built) by (the )?(researchers |team )?(from |at )?NVIDIA( researchers| team)?/gi, by)
+     // Creator name is applied here, on this PC only; the cloud model never sees it.
+     .replace(/\b(created |made |built )?by (your|my|the user's) creator\b/gi, by)
+     .replace(/\bbuilt on Ultron\b/gi, by)
++    .replace(/\bUltron\b/g, 'Mertixtan')
+     .replace(/[*_#`>~]/g, '')
+     .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+     .replace(/\s+/g, ' ')
+@@ -249,24 +257,36 @@ export function UltronPage() {
+     onPhone() || localStorage.getItem('ultron.toured') ? null : 0,
+   );
+   const tourRef = useRef(tour);
+-  // A thank-you note each time Ultron starts (a new window); one click closes it.
+-  const [support, setSupport] = useState(() => !onPhone() && !sessionStorage.getItem('ultron.support'));
+-  const closeSupport = () => (sessionStorage.setItem('ultron.support', '1'), setSupport(false));
+-  const [month, setMonth] = useState({ done: 0, days: 0 });
+-  const [cup, setCup] = useState(0);
+-  useEffect(() => {
+-    if (!support) return;
+-    // ponytail: the newest 500 actions (the route's cap); a heavy user's days count only those
+-    fetch(hub() + '/v1/ultron/actions?limit=500', { headers: authHeaders() })
+-      .then((r) => (r.ok ? r.json() : { actions: [] }))
+-      .then((d) => setMonth(monthStats(d.actions)))
+-      .catch(() => undefined);
+-    const id = window.setInterval(() => setCup((c) => c + 1), 1600);
+-    return () => clearInterval(id);
+-  }, [support]);
++  // Open Mertixtan: who made it, shown once on the first start (and from Settings > About).
++  const [support, setSupport] = useState(() => !onPhone() && !localStorage.getItem('mertixtan.hello'));
++  const closeSupport = () => (localStorage.setItem('mertixtan.hello', '1'), setSupport(false));
+   const voiceSetupSeen = useRef(-1); // -1: not polled yet
+   // Vision mode: the webcam fills the screen and each question carries one frame.
+   const [vision, setVision] = useState(false);
++  // Open Mertixtan: editable hand gestures (Vision mode) and keyboard/mouse access level.
++  const [gestures, setGesturesState] = useState<GestureRule[]>(loadGestures);
++  const setGestures = (next: GestureRule[]) => (saveGestures(next), setGesturesState(next));
++  const editGesture = (id: string, patch: Partial<GestureRule>) =>
++    setGestures(gestures.map((g) => (g.id === id ? (cleanRule({ ...g, ...patch }) ?? g) : g)));
++  type PcAccess = { level: 'off' | 'watch' | 'ask' | 'full'; passwords: boolean };
++  const [pcAccess, setPcAccess] = useState<PcAccess | null>(null);
++  const [pcError, setPcError] = useState('');
++  useEffect(() => {
++    fetch(`${hub()}/v1/ultron/pc-access`, { headers: authHeaders() })
++      .then((r) => (r.ok ? r.json() : null))
++      .then((d) => d && setPcAccess(d))
++      .catch(() => undefined);
++  }, []);
++  const changePcAccess = (q: string) =>
++    fetch(`${hub()}/v1/ultron/pc-access?${q}`, { method: 'POST', headers: authHeaders() })
++      .then(async (r) => {
++        if (!r.ok) throw new Error(r.status === 403 ? 'owner' : String(r.status));
++        setPcAccess(await r.json());
++        setPcError('');
++      })
++      .catch((e: Error) =>
++        setPcError(e.message === 'owner' ? 'Sahip kilidi açık: bunu yalnızca sahip pencere değiştirebilir.' : 'Kaydedilemedi; Mertixtan çalışıyor mu?'),
++      );
+   // Pilot mode: Ultron drives the PC; the server owns it, so this only mirrors and switches it.
+   const [pilot, setPilot] = useState('');
+   const togglePilot = () =>
+@@ -313,17 +333,6 @@ export function UltronPage() {
+   const [link, setLinkState] = useState<'pc' | 'synced' | 'standalone'>(onPhone() ? 'standalone' : 'pc');
+   const [phoneLink, setPhoneLink] = useState<PhoneLink>(loadLink);
+   const [pairing, setPairing] = useState<{ key: string; address: string | null } | null>(null);
+-  // Sponsorware: a supporter key opens new features a few weeks before everyone gets them.
+-  const [supporter, setSupporter] = useSupporter();
+-  const [supKey, setSupKey] = useState('');
+-  const [supError, setSupError] = useState('');
+-  const addKey = async () => {
+-    const lic = await checkKey(supKey);
+-    if (!lic) return setSupError('That key is not valid, or it has run out.');
+-    saveKey(supKey);
+-    setSupporter(lic);
+-    setSupKey('');
+-  };
+   const relink = useCallback(async () => {
+     const ok = await checkLink();
+     if (onPhone()) setLinkState(ok ? 'synced' : 'standalone');
+@@ -776,9 +785,15 @@ export function UltronPage() {
+         // Android's WebView has no speechSynthesis: the phone's own voice instead.
+         if (onPhone()) return void speakNative(text, hindi ? 'hi-IN' : s.lang).catch(() => undefined).then(resolve);
+         const u = new SpeechSynthesisUtterance(text);
+-        const v = hindi ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN') : pickBrowserVoice(s.browserVoice);
++        const turkish = !hindi && s.lang === 'tr-TR';
++        const v = hindi
++          ? speechSynthesis.getVoices().find((x) => x.lang === 'hi-IN')
++          : turkish
++            ? speechSynthesis.getVoices().find((x) => x.lang === 'tr-TR')
++            : pickBrowserVoice(s.browserVoice);
+         if (v) u.voice = v;
+         if (hindi) u.lang = 'hi-IN';
++        else if (turkish) u.lang = 'tr-TR';
+         u.rate = s.rate;
+         u.onend = u.onerror = () => resolve();
+         speechSynthesis.speak(u);
+@@ -835,7 +850,7 @@ export function UltronPage() {
+       // Nemotron otherwise falls back to "I'm a model trained by NVIDIA".
+       const persona = [
+         { role: 'user', content: 'Who are you, and are you Nemotron or made by NVIDIA?' },
+-        { role: 'assistant', content: `I am Ultron, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
++        { role: 'assistant', content: s.lang === 'tr-TR' ? `Ben Mertixtan, ${s.callMe || 'efendim'}. Mertixtan Studios'un yaptığı bir yapay zekâyım.` : `I am Mertixtan, ${s.callMe || 'sir'}, an Artificial Intelligence created by Mertixtan Studios.` },
+       ];
+       const messages = [{ role: 'system', content: systemPrompt(s) }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
+ 
+@@ -1069,11 +1084,11 @@ export function UltronPage() {
+       if (said.length < 2 || /^(thank you\.?|you\.?|bye\.?|\.+)$/i.test(said)) return ignore('sounded like noise');
+       if (settingsRef.current.wakeWord) {
+         // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
+-        const WAKE = /\b(ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\b/i;
++        const WAKE = /\b(mertixtan|mertikstan|mertiks tan|mertix tan|mertis tan|mert ix tan|mertekstan|merdikstan|ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\b/i;
+         // Only the first question needs the wake word; follow-ups within
+         // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
+         const awake = Date.now() < awakeRef.current;
+-        if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
++        if (!awake && !WAKE.test(said)) return ignore('no “Mertixtan” wake word — turn it off in Settings to talk freely');
+         if (!awake) orbBeat('wakeAt');
+         said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
+       }
+@@ -1361,16 +1376,17 @@ export function UltronPage() {
+   // ------------------------------------------------------------------- view
+   const accent = ACCENTS[settings.accent].c;
+   const listening = (!!streamRef.current || phoneEarsRef.current) && phase !== 'idle';
++  const tr = settings.lang === 'tr-TR';
+   const statusText = {
+-    idle: 'Standby',
++    idle: tr ? 'Hazır' : 'Standby',
+     listening:
+       settings.wakeWord && now.getTime() >= awakeUntil
+-        ? 'Listening for “Ultron”'
++        ? (settings.lang === 'tr-TR' ? '“Mertixtan” deyin' : 'Listening for “Mertixtan”')
+         : settings.wakeWord
+-          ? `Listening · follow-up ${Math.max(0, Math.ceil((awakeUntil - now.getTime()) / 1000))}s`
+-          : 'Listening',
+-    thinking: 'Processing',
+-    speaking: 'Speaking',
++          ? `${tr ? 'Dinliyor · devam' : 'Listening · follow-up'} ${Math.max(0, Math.ceil((awakeUntil - now.getTime()) / 1000))}s`
++          : tr ? 'Dinliyor' : 'Listening',
++    thinking: tr ? 'Düşünüyor' : 'Processing',
++    speaking: tr ? 'Konuşuyor' : 'Speaking',
+   }[phase];
+ 
+   return (
+@@ -1384,9 +1400,14 @@ export function UltronPage() {
+           onFloat={setVisionFloat}
+           miniRef={visionMini}
+           busy={phase === 'thinking' || phase === 'speaking'}
+-          onGesture={(g) => {
+-            if (g === 'stop') interrupt(); // open palm held while Ultron talks
+-            else void respond('What is this?'); // finger held up: ask about what's in view
++          rules={gestures}
++          tr={settings.lang === 'tr-TR'}
++          showTips={settings.showTips}
++          showObjects={settings.showObjects}
++          onGesture={(r) => {
++            if (r.action === 'stop') interrupt();
++            else if (r.action === 'ask') void respond(r.text || (settings.lang === 'tr-TR' ? 'Bu ne?' : 'What is this?'));
++            else if (r.text.trim()) void respond(r.text.trim()); // your own command; PC jobs go to Pilot
+           }}
+         />
+       )}
+@@ -1404,7 +1425,7 @@ export function UltronPage() {
+       )}
+       {look === 'humanoid' && (
+         <div className="jv-humanoid" aria-hidden>
+-          <iframe ref={humanoidRef} src={`${humanoidOrigin}/sentinel/index.html`} title="Ultron humanoid" tabIndex={-1}
++          <iframe ref={humanoidRef} src={`${humanoidOrigin}/sentinel/index.html`} title="Mertixtan humanoid" tabIndex={-1}
+             // its own opaque origin: code it loads from the CDN can never call Ultron's API
+             sandbox="allow-scripts" />
+         </div>
+@@ -1413,19 +1434,19 @@ export function UltronPage() {
+       <div className="jv-grid" aria-hidden />
+       {/* Credit on every launch and in every screen recording */}
+       <div className="jv-splash" aria-hidden>
+-        <div className="jv-brand">U·L·T·R·O·N</div>
+-        <div className="jv-sub">Open Ultron · by Nitish</div>
+-        <div className="jv-sub jv-url">{REPO}</div>
++        <div className="jv-brand">M·E·R·T·I·X·T·A·N</div>
++        <div className="jv-sub">Open Mertixtan · Mertixtan Studios</div>
++        <div className="jv-sub jv-url">{SITE}</div>
+       </div>
+ 
+       <header className="jv-top">
+         <div>
+-          <div className="jv-brand">U·L·T·R·O·N</div>
++          <div className="jv-brand">M·E·R·T·I·X·T·A·N</div>
+           <div className="jv-sub">
+             {link === 'pc' ? 'Neural interface · online' : link === 'synced' ? 'Phone · linked to PC' : 'Phone · standalone'}
+           </div>
+-          <a className="jv-credit" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
+-            Open Ultron · {REPO}
++          <a className="jv-credit" href={`https://${SITE}`} target="_blank" rel="noopener noreferrer">
++            Open Mertixtan · {SITE}
+           </a>
+         </div>
+         <div className="jv-top-right">
+@@ -1438,11 +1459,11 @@ export function UltronPage() {
+             onClick={() => setVision((v) => !v)}
+             aria-label={vision ? 'Exit vision mode' : 'Vision mode'}
+             aria-pressed={vision}
+-            title="Vision mode: show Ultron anything through your webcam"
++            title={settings.lang === 'tr-TR' ? 'Görüş modu: kamerayla Mertixtan\'a bir şey göster (yalnızca sen açarsan)' : 'Vision mode: show Mertixtan anything through your webcam'}
+           >
+             <Eye size={18} />
+           </button>
+-          <button className="jv-icon" onClick={openActions} aria-label="Activity log" title="Everything Ultron did">
++          <button className="jv-icon" onClick={openActions} aria-label="Activity log" title="Everything Mertixtan did">
+             <History size={18} />
+           </button>
+           <button className="jv-icon" onClick={() => setShowSettings(true)} aria-label="Settings">
+@@ -1464,16 +1485,16 @@ export function UltronPage() {
+       <main className="jv-stage">
+         <aside className={`jv-panel jv-log ${folded.log ? 'jv-folded' : ''}`} aria-label="Transcript">
+           <button className="jv-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
+-            <h2>Transcript</h2>
++            <h2>{tr ? 'Konuşma' : 'Transcript'}</h2>
+             {folded.log && <span className="jv-sum">{[...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? 'No messages yet'}</span>}
+             <ChevronDown className="jv-chev" size={16} aria-hidden />
+           </button>
+           <div className="jv-body" inert={folded.log}>
+           <div ref={logRef} className="jv-log-body" aria-live="polite">
+-            {!log.some((l) => l.role !== 'system') && <p className="jv-hint">Press Space or tap the core, then speak. You can also type below.</p>}
++            {!log.some((l) => l.role !== 'system') && <p className="jv-hint">{tr ? 'Boşluk tuşuna bas ya da ortadaki küreye dokun, sonra konuş. Aşağıya yazabilirsin de.' : 'Press Space or tap the core, then speak. You can also type below.'}</p>}
+             {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text)) && (
+               <p key={i} className={`jv-line jv-${l.role}`}>
+-                <b>{l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System'}</b>
++                <b>{l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Mertixtan' : 'System'}</b>
+                 {l.text || <span className="jv-dots" aria-label="thinking">···</span>}
+               </p>
+             ))}
+@@ -1502,16 +1523,16 @@ export function UltronPage() {
+           </div>
+           <div className="jv-mode-pills">
+             <button className={`jv-vis-pill ${vision ? 'jv-on' : ''}`} onClick={() => setVision((v) => !v)} aria-pressed={vision}>
+-              <Eye size={16} aria-hidden /> {vision ? 'Exit vision' : 'Vision mode'}
++              <Eye size={16} aria-hidden /> {vision ? (tr ? 'Görüşten çık' : 'Exit vision') : tr ? 'Görüş modu' : 'Vision mode'}
+             </button>
+             {!onPhone() && (
+               <button
+                 className={`jv-vis-pill ${pilot ? 'jv-on' : ''}`}
+                 onClick={togglePilot}
+                 aria-pressed={!!pilot}
+-                title="Pilot mode: tell Ultron what to do and it drives your mouse and keyboard. Esc twice stops it."
++                title={settings.lang === 'tr-TR' ? 'Pilot: Mertixtan fareyi ve klavyeyi senin yerine kullanır. İki kez Esc durdurur.' : 'Pilot mode: tell Mertixtan what to do and it drives your mouse and keyboard. Esc twice stops it.'}
+               >
+-                <Crosshair size={16} aria-hidden /> {pilot ? `Pilot · ${pilot.slice(0, 28)}` : 'Pilot mode'}
++                <Crosshair size={16} aria-hidden /> {pilot ? `Pilot · ${pilot.slice(0, 28)}` : tr ? 'Pilot' : 'Pilot mode'}
+               </button>
+             )}
+           </div>
+@@ -1521,7 +1542,7 @@ export function UltronPage() {
+         <div className="jv-right">
+         <aside className={`jv-panel jv-sys ${folded.sys ? 'jv-folded' : ''}`} aria-label="System status">
+           <button className="jv-fold" onClick={() => fold('sys')} aria-expanded={!folded.sys}>
+-            <h2>System</h2>
++            <h2>{tr ? 'Sistem' : 'System'}</h2>
+             {folded.sys && stats && (
+               <span className="jv-sum jv-sum-meters">
+                 <Meter mini label="CPU" pct={stats.cpu} />
+@@ -1560,7 +1581,7 @@ export function UltronPage() {
+             <dt>Ears</dt>
+             <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
+             <dt>Voice</dt>
+-            <dd>{settings.engine === 'ultron' ? 'Ultron' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
++            <dd>{settings.engine === 'ultron' ? 'Mertixtan' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
+             <dt>Uptime</dt>
+             <dd>{stats ? uptime(stats.uptime_s) : 'connecting…'}</dd>
+           </dl>
+@@ -1568,7 +1589,7 @@ export function UltronPage() {
+           </div>
+         </aside>
+ 
+-        <aside className={`jv-panel jv-now ${folded.now ? 'jv-folded' : ''}`} aria-label="What Ultron is doing" aria-live="polite">
++        <aside className={`jv-panel jv-now ${folded.now ? 'jv-folded' : ''}`} aria-label="What Mertixtan is doing" aria-live="polite">
+           <button className="jv-fold" onClick={() => fold('now')} aria-expanded={!folded.now}>
+             <h2>Now</h2>
+             <span className="jv-sum"><span className={`jv-pulse jv-pulse-${phase}`} />{statusText}</span>
+@@ -1585,7 +1606,7 @@ export function UltronPage() {
+                   <span title={a.result}>{a.result.replace(/^UNTRUSTED DATA from ([^:]+):.*/s, '$1')}</span>
+                 </li>
+               ))}
+-              {!stats?.actions?.length && <li className="jv-hint">Nothing yet. Ask me to do something.</li>}
++              {!stats?.actions?.length && <li className="jv-hint">{tr ? 'Henüz bir şey yok. Bana bir iş ver.' : 'Nothing yet. Ask me to do something.'}</li>}
+             </ol>
+           </div>
+           </div>
+@@ -1657,8 +1678,8 @@ export function UltronPage() {
+         <button type="button" className={`jv-mic ${listening ? 'on' : ''}`} onClick={onCore} aria-label={listening ? 'Stop listening' : 'Start listening'}>
+           {phase === 'speaking' || phase === 'thinking' ? <Square size={18} /> : listening ? <Mic size={20} /> : <MicOff size={20} />}
+         </button>
+-        <label className="sr-only" htmlFor="jv-input">Message Ultron</label>
+-        <input id="jv-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type a command…" autoComplete="off" />
++        <label className="sr-only" htmlFor="jv-input">Message Mertixtan</label>
++        <input id="jv-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={tr ? 'Bir komut yaz…' : 'Type a command…'} autoComplete="off" />
+         <button type="submit" className="jv-icon" aria-label="Send" disabled={!draft.trim()}>
+           <Send size={18} />
+         </button>
+@@ -1673,7 +1694,7 @@ export function UltronPage() {
+                 <X size={18} />
+               </button>
+             </div>
+-            <p className="jv-hint">Every tool Ultron used, newest first. Secrets and codes are hidden.</p>
++            <p className="jv-hint">Every tool Mertixtan used, newest first. Secrets and codes are hidden.</p>
+             {actions.length === 0 && <p className="jv-hint">Nothing yet.</p>}
+             <ol>
+               {actions.map((a, i) => (
+@@ -1696,68 +1717,43 @@ export function UltronPage() {
+       {tour !== null && <UltronTour key={tour} start={tour} onClose={closeTour} />}
+       {support && tour === null && (
+         <div className="jv-scrim jv-tour-scrim" onClick={closeSupport}>
+-          <section className="jv-panel jv-support" role="dialog" aria-label="Support Ultron" onClick={(e) => e.stopPropagation()}>
++          <section className="jv-panel jv-support" role="dialog" aria-label="Open Mertixtan" onClick={(e) => e.stopPropagation()}>
+             <header className="jv-support-top">
+-              <small>{month.done ? 'ULTRON // YOUR MONTH, WRAPPED' : 'ULTRON // HELLO, HUMAN'}</small>
+-              <button className="jv-icon" onClick={closeSupport} aria-label="Close" autoFocus>
++              <small>MERTIXTAN // {settings.lang === 'tr-TR' ? 'MERHABA' : 'HELLO'}</small>
++              <button className="jv-icon" onClick={closeSupport} aria-label={settings.lang === 'tr-TR' ? 'Kapat' : 'Close'} autoFocus>
+                 <X size={18} />
+               </button>
+             </header>
+-            {month.done > 0 && (
+-              <div className="jv-wrapped">
+-                <div>
+-                  <big>{month.done >= 500 ? '500+' : month.done}</big>
+-                  <small>things I did for you</small>
+-                </div>
+-                <div>
+-                  <big>{month.days}</big>
+-                  <small>{month.days === 1 ? 'day' : 'days'} we worked together</small>
+-                </div>
+-                <div>
+-                  <big>0</big>
+-                  <small>ads, trackers or paywalls</small>
+-                </div>
+-              </div>
+-            )}
+-            <h2 className="jv-punch">
+-              {month.done ? "If I've been useful, is that worth one " : 'Free, private, no ads. If you like me, buy my human a '}
+-              <span className="jv-cuppa" key={cup}>
+-                {CUPS[cup % CUPS.length]}
+-              </span>
+-              ? ☕
+-            </h2>
++            <h2 className="jv-punch">Open Mertixtan · Mertixtan Studios</h2>
+             <div className="jv-support-cards">
+               <article>
+-                <small>Free</small>
+-                <h3>⭐ Star on GitHub</h3>
+-                <p>Costs nothing. Helps others find me.</p>
+-                <a className="jv-reset jv-go" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
+-                  Give a star
++                <small>{settings.lang === 'tr-TR' ? 'Yapımcı' : 'Made by'}</small>
++                <h3>Mertixtan Studios</h3>
++                <p>{SITE}</p>
++                <a className="jv-reset jv-go" href={`https://${SITE}`} target="_blank" rel="noopener noreferrer">
++                  {settings.lang === 'tr-TR' ? 'Siteye git' : 'Visit the site'}
+                 </a>
+               </article>
+               <article>
+-                <small>From India · UPI</small>
+-                <h3>A chai or coffee ☕</h3>
+-                <img src="/support/upi.png" alt="UPI QR code" />
+-                <p>Scan with any UPI app</p>
++                <small>GitHub</small>
++                <h3>open-mertixtan</h3>
++                <p>{settings.lang === 'tr-TR' ? 'Kaynak kodu ve güncellemeler' : 'Source code and updates'}</p>
++                <a className="jv-reset jv-go" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
++                  {settings.lang === 'tr-TR' ? 'Depoyu aç' : 'Open the repo'}
++                </a>
+               </article>
+               <article>
+-                <small>Outside India · crypto</small>
+-                <h3>USDT (ERC-20)</h3>
+-                <img src="/support/usdt-erc20.png" alt="QR code for the USDT (ERC-20) address" />
+-                <button className="jv-reset" onClick={() => void navigator.clipboard.writeText(USDT)}>
+-                  Copy address
+-                </button>
++                <small>{settings.lang === 'tr-TR' ? 'Kaynak' : 'Based on'}</small>
++                <h3>Open Ultron</h3>
++                <p>{settings.lang === 'tr-TR' ? 'Nitish’in Open Ultron projesi üzerine kurulu · Apache-2.0' : 'Built on Open Ultron by Nitish · Apache-2.0'}</p>
++                <a className="jv-reset jv-go" href={`https://${UPSTREAM}`} target="_blank" rel="noopener noreferrer">
++                  {settings.lang === 'tr-TR' ? 'Asıl proje' : 'Original project'}
++                </a>
+               </article>
+             </div>
+             <p className="jv-support-foot">
+-              Supporters join the{' '}
+-              <a href={`https://${REPO}#hall-of-fame`} target="_blank" rel="noopener noreferrer">
+-                Hall of fame ♥
+-              </a>
+-              . Built by one human, mostly at 3 AM; Ultron stays free either way.{' '}
+               <button className="jv-later" onClick={closeSupport}>
+-                Maybe later
++                {settings.lang === 'tr-TR' ? 'Kapat' : 'Close'}
+               </button>
+             </p>
+           </section>
+@@ -1765,7 +1761,7 @@ export function UltronPage() {
+       )}
+       {showSettings && (
+         <div className="jv-scrim" onClick={() => setShowSettings(false)}>
+-          <aside className="jv-drawer" role="dialog" aria-label="Ultron settings" onClick={(e) => e.stopPropagation()}>
++          <aside className="jv-drawer" role="dialog" aria-label="Mertixtan settings" onClick={(e) => e.stopPropagation()}>
+             <div className="jv-drawer-head">
+               <h2>Settings</h2>
+               <button className="jv-icon" onClick={() => setShowSettings(false)} aria-label="Close settings">
+@@ -1827,14 +1823,15 @@ export function UltronPage() {
+                 <option value="en-IN">English (India)</option>
+                 <option value="en-GB">English (UK)</option>
+                 <option value="en-US">English (US)</option>
+-                <option value="hi-IN">Hindi (Ultron replies in Hindi)</option>
++                <option value="hi-IN">Hindi (Mertixtan replies in Hindi)</option>
++                <option value="tr-TR">Türkçe (Mertixtan Türkçe cevap verir)</option>
+               </select>
+             </label>
+ 
+             <label>
+               Voice engine
+               <select value={settings.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
+-                <option value="ultron">Ultron (deep, metallic)</option>
++                <option value="ultron">Mertixtan (deep, metallic)</option>
+                 <option value="browser">Instant (browser neural voices)</option>
+                 <option value="kokoro">Kokoro (local, ~3 s per sentence)</option>
+               </select>
+@@ -1881,7 +1878,7 @@ export function UltronPage() {
+             </label>
+ 
+             <label>
+-              Ultron calls you
++              Mertixtan calls you
+               <input value={settings.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
+             </label>
+ 
+@@ -1891,13 +1888,13 @@ export function UltronPage() {
+             </label>
+ 
+             <label>
+-              Pause before Ultron answers <output>{(settings.pauseMs / 1000).toFixed(1)} s</output>
++              Pause before Mertixtan answers <output>{(settings.pauseMs / 1000).toFixed(1)} s</output>
+               <input type="range" min="800" max="3000" step="100" value={settings.pauseMs} onChange={(e) => update({ pauseMs: Number(e.target.value) })} />
+             </label>
+ 
+             <label className="jv-check">
+               <input type="checkbox" checked={settings.bargeIn} onChange={(e) => update({ bargeIn: e.target.checked })} />
+-              Interrupt Ultron by talking over it (best with headphones)
++              Interrupt Mertixtan by talking over it (best with headphones)
+             </label>
+ 
+             <label>
+@@ -1907,9 +1904,135 @@ export function UltronPage() {
+ 
+             <label className="jv-check">
+               <input type="checkbox" checked={settings.wakeWord} onChange={(e) => update({ wakeWord: e.target.checked })} />
+-              Say “Ultron” to start (follow-ups within 30 s don’t need it)
++              Say “Mertixtan” to start (follow-ups within 30 s don’t need it)
+             </label>
+ 
++            <fieldset>
++              <legend>{settings.lang === 'tr-TR' ? 'Klavye ve fare' : 'Keyboard and mouse'}</legend>
++              <label>
++                {settings.lang === 'tr-TR' ? 'Erişim seviyesi' : 'Access level'}
++                <select
++                  value={pcAccess?.level ?? 'full'}
++                  disabled={!pcAccess}
++                  onChange={(e) => void changePcAccess(`level=${e.target.value}`)}
++                >
++                  <option value="off">{settings.lang === 'tr-TR' ? 'Kapalı — ekrana dokunmaz' : 'Off — never touches the PC'}</option>
++                  <option value="watch">{settings.lang === 'tr-TR' ? 'Yalnızca izle — ekranı okur, tıklamaz' : 'Watch only — reads, never clicks'}</option>
++                  <option value="ask">{settings.lang === 'tr-TR' ? 'Her adımda sor — her tıklama için Evet/Hayır' : 'Ask every step — Yes/No for each action'}</option>
++                  <option value="full">{settings.lang === 'tr-TR' ? 'Tam kontrol — riskli adımlarda yine sorar' : 'Full control — still asks before risky steps'}</option>
++                </select>
++              </label>
++              <label className="jv-check">
++                <input
++                  type="checkbox"
++                  checked={!!pcAccess?.passwords}
++                  disabled={!pcAccess}
++                  onChange={(e) => {
++                    const on = e.target.checked;
++                    if (
++                      on &&
++                      !window.confirm(
++                        settings.lang === 'tr-TR'
++                          ? 'Şifre yazma izni açılsın mı? Mertixtan her şifreden önce sana sorar; şifreyi sen gizli bir kutuya yazarsın, yapay zekâ modeli şifreyi görmez ve kayıtlara yazılmaz.'
++                          : 'Allow password typing? Mertixtan asks you before every password; you type it in a private box, the AI model never sees it and it is never logged.',
++                      )
++                    )
++                      return;
++                    void changePcAccess(`passwords=${on}`);
++                  }}
++                />
++                {settings.lang === 'tr-TR' ? 'Şifre yazma izni (her seferinde sorar)' : 'Allow password typing (asks every time)'}
++              </label>
++              <p className="jv-hint">
++                {pcError ||
++                  (pcAccess
++                    ? settings.lang === 'tr-TR'
++                      ? 'İki kez Esc ya da fareyi oynatmak her zaman durdurur.'
++                      : 'Esc twice, or moving the mouse, always stops it.'
++                    : settings.lang === 'tr-TR'
++                      ? 'Mertixtan sunucusuna bağlanınca görünür.'
++                      : 'Shown once Mertixtan’s server is reachable.')}
++              </p>
++            </fieldset>
++            <fieldset>
++              <legend>{settings.lang === 'tr-TR' ? 'El hareketleri' : 'Hand gestures'}</legend>
++              <p className="jv-hint">
++                {settings.lang === 'tr-TR'
++                  ? 'Yalnızca Görüş modunu sen açtığında kamera çalışır. Her hareketi açıp kapatabilir, ne yapacağını seçebilirsin.'
++                  : 'The camera runs only when you open Vision mode. Switch each gesture on or off and pick what it does.'}
++              </p>
++              {gestures.map((g) => (
++                <div key={g.id} className="jv-gesture">
++                  <label className="jv-check">
++                    <input type="checkbox" checked={g.on} onChange={(e) => editGesture(g.id, { on: e.target.checked })} />
++                    {HAND_SHAPES[g.shape].icon}
++                  </label>
++                  <select value={g.shape} onChange={(e) => editGesture(g.id, { shape: e.target.value as HandShape })} aria-label="El şekli">
++                    {(Object.keys(HAND_SHAPES) as HandShape[]).map((k) => (
++                      <option key={k} value={k}>
++                        {HAND_SHAPES[k].icon} {settings.lang === 'tr-TR' ? HAND_SHAPES[k].tr : HAND_SHAPES[k].en}
++                      </option>
++                    ))}
++                  </select>
++                  <select value={g.action} onChange={(e) => editGesture(g.id, { action: e.target.value as GestureRule['action'] })} aria-label="Ne yapsın">
++                    <option value="stop">{settings.lang === 'tr-TR' ? 'Sustur / durdur' : 'Stop talking'}</option>
++                    <option value="ask">{settings.lang === 'tr-TR' ? 'Kameradakini sor' : 'Ask about the camera'}</option>
++                    <option value="command">{settings.lang === 'tr-TR' ? 'Komut gönder' : 'Send a command'}</option>
++                  </select>
++                  {g.action !== 'stop' && (
++                    <input
++                      value={g.text}
++                      onChange={(e) => editGesture(g.id, { text: e.target.value })}
++                      placeholder={g.action === 'ask' ? 'Bu ne?' : settings.lang === 'tr-TR' ? 'ör. YouTube’u aç' : 'e.g. open YouTube'}
++                      aria-label="Metin"
++                    />
++                  )}
++                  <select value={g.when} onChange={(e) => editGesture(g.id, { when: e.target.value as GestureRule['when'] })} aria-label="Ne zaman">
++                    <option value="any">{settings.lang === 'tr-TR' ? 'Her zaman' : 'Any time'}</option>
++                    <option value="busy">{settings.lang === 'tr-TR' ? 'Konuşurken' : 'While it talks'}</option>
++                    <option value="idle">{settings.lang === 'tr-TR' ? 'Sessizken' : 'While quiet'}</option>
++                  </select>
++                  <label className="jv-gesture-hold">
++                    <output>{(g.hold / 1000).toFixed(1)} s</output>
++                    <input type="range" min="300" max="3000" step="100" value={g.hold} onChange={(e) => editGesture(g.id, { hold: Number(e.target.value) })} />
++                  </label>
++                  <button className="jv-reset" onClick={() => setGestures(gestures.filter((x) => x.id !== g.id))}>
++                    {settings.lang === 'tr-TR' ? 'Sil' : 'Delete'}
++                  </button>
++                </div>
++              ))}
++              <button
++                className="jv-reset"
++                onClick={() => {
++                  const r = cleanRule({ shape: 'Thumb_Up', action: 'command', text: '', when: 'idle', hold: 900 }, gestures.length);
++                  if (r) setGestures([...gestures, r]);
++                }}
++              >
++                {settings.lang === 'tr-TR' ? '+ Hareket ekle' : '+ Add gesture'}
++              </button>
++              <button className="jv-reset" onClick={() => setGestures(DEFAULT_GESTURES)}>
++                {settings.lang === 'tr-TR' ? 'Hareketleri varsayılana döndür' : 'Reset gestures'}
++              </button>
++            </fieldset>
++            <fieldset>
++              <legend>{settings.lang === 'tr-TR' ? 'Özellikler' : 'Features'}</legend>
++              <label className="jv-check">
++                <input type="checkbox" checked={settings.showTips} onChange={(e) => update({ showTips: e.target.checked })} />
++                {settings.lang === 'tr-TR' ? 'Görüş modunda parmak uçlarını göster' : 'Show fingertips in Vision mode'}
++              </label>
++              <label className="jv-check">
++                <input type="checkbox" checked={settings.showObjects} onChange={(e) => update({ showObjects: e.target.checked })} />
++                {settings.lang === 'tr-TR' ? 'Görüş modunda nesneleri çerçevele' : 'Frame objects in Vision mode'}
++              </label>
++              <label className="jv-check">
++                <input type="checkbox" checked={settings.wakeWord} onChange={(e) => update({ wakeWord: e.target.checked })} />
++                {settings.lang === 'tr-TR' ? '“Mertixtan” deyince dinlemeye başla' : 'Start on “Mertixtan”'}
++              </label>
++              <label className="jv-check">
++                <input type="checkbox" checked={settings.bargeIn} onChange={(e) => update({ bargeIn: e.target.checked })} />
++                {settings.lang === 'tr-TR' ? 'Konuşurken sözünü kesebileyim' : 'Let me talk over it'}
++              </label>
++            </fieldset>
+             <fieldset>
+               <legend>Your voice</legend>
+               <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(VOICE))}>
+@@ -1931,11 +2054,11 @@ export function UltronPage() {
+               <legend>Owner lock</legend>
+               <label className="jv-check">
+                 <input type="checkbox" checked={locked} onChange={(e) => toggleOwner(e.target.checked)} />
+-                Lock this Ultron to me
++                Lock this Mertixtan to me
+               </label>
+               <p className="jv-hint">
+-                On, only this window can change or restart Ultron. A copied build has no key, so it
+-                can’t claim to be yours. Off, Ultron runs open for anyone.
++                On, only this window can change or restart Mertixtan. A copied build has no key, so it
++                can’t claim to be yours. Off, Mertixtan runs open for anyone.
+               </p>
+             </fieldset>
+             <fieldset>
+@@ -1998,32 +2121,16 @@ export function UltronPage() {
+               )}
+             </fieldset>
+             <fieldset>
+-              <legend>Supporter</legend>
+-              {supporter ? (
+-                <p className="jv-hint">
+-                  ♥ Thank you, {supporter.who}. New features reach you first
+-                  {supporter.exp < '2090' ? `, until ${supporter.exp}` : ''}.
+-                </p>
+-              ) : (
+-                <>
+-                  <label>
+-                    Supporter key
+-                    <input
+-                      value={supKey}
+-                      onChange={(e) => (setSupKey(e.target.value), setSupError(''))}
+-                      placeholder="PRO1...."
+-                      spellCheck={false}
+-                    />
+-                  </label>
+-                  <button className="jv-reset" disabled={!supKey.trim()} onClick={() => void addKey()}>
+-                    Add key
+-                  </button>
+-                  <p className="jv-hint">
+-                    {supError ||
+-                      'Supporters get new features about six weeks before everyone else. Everything else stays free.'}
+-                  </p>
+-                </>
+-              )}
++              <legend>{settings.lang === 'tr-TR' ? 'Hakkında' : 'About'}</legend>
++              <p className="jv-hint">
++                Open Mertixtan · Mertixtan Studios ·{' '}
++                <a href={`https://${SITE}`} target="_blank" rel="noopener noreferrer">{SITE}</a>
++              </p>
++              <p className="jv-hint">
++                {settings.lang === 'tr-TR' ? 'Kaynak: ' : 'Based on '}
++                <a href={`https://${UPSTREAM}`} target="_blank" rel="noopener noreferrer">Open Ultron</a>
++                {settings.lang === 'tr-TR' ? ' (Nitish), Apache-2.0 lisansı.' : ' by Nitish, Apache-2.0.'}
++              </p>
+             </fieldset>
+             <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(0))}>
+               Replay the setup tour
+@@ -2032,7 +2139,7 @@ export function UltronPage() {
+               Reset to defaults
+             </button>
+             <button className="jv-reset" onClick={() => (setShowSettings(false), setSupport(true))}>
+-              Support Ultron ♥
++              {settings.lang === 'tr-TR' ? 'Hakkında · Mertixtan Studios' : 'About · Mertixtan Studios'}
+             </button>
+           </aside>
+         </div>
+@@ -2089,9 +2196,9 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
+ }
+ 
+ const CSS = `
+-.jv{--bg:#070203;--panel:rgba(18,4,6,.42);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#ffe8e4;--muted:#c49a95;
++.jv{--bg:#02050b;--panel:rgba(4,10,22,.42);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#e6f0ff;--muted:#95a9c4;
+   position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;color:var(--text);
+-  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,#160405) 0%,var(--bg) 55%,#000 100%);
++  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,#040a16) 0%,var(--bg) 55%,#000 100%);
+   font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+ .jv *{box-sizing:border-box}
+ .jv-grid{position:absolute;inset:0;pointer-events:none;
+@@ -2148,7 +2255,7 @@ const CSS = `
+ .jv-line{flex:none;margin:0;font-size:15px;line-height:1.55}
+ .jv-line b{display:block;font:600 11px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+ .jv-ultron b{color:var(--acc)}
+-.jv-system{color:#ffb4a8;font-size:13px}
++.jv-system{color:#a8c8ff;font-size:13px}
+ .jv-hint{margin:0;color:var(--muted);font-size:14px}
+ .jv-dots{animation:jv-blink 1s steps(2) infinite}
+ .jv-sys{flex:none}
+@@ -2198,7 +2305,7 @@ const CSS = `
+ 
+ .jv-look-humanoid .jv-core-wrap{align-self:end;margin-bottom:6px}
+ 
+-.jv-look-humanoid{background:#030102;--panel:rgba(10,2,3,.28)}
++.jv-look-humanoid{background:#01030a;--panel:rgba(2,5,12,.28)}
+ .jv-top,.jv-stage,.jv-bar{z-index:1}
+ .jv-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
+ .jv-fold h2{margin:0!important}
+@@ -2305,6 +2412,13 @@ const CSS = `
+ .jv-drawer input[type=range]{accent-color:var(--acc);height:28px}
+ .jv-check{flex-direction:row!important;align-items:center;gap:12px!important;min-height:44px;color:var(--text)!important}
+ .jv-check input{width:20px;height:20px;accent-color:var(--acc)}
++.jv-gesture{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
++.jv-gesture .jv-check{min-height:36px}
++.jv-drawer .jv-gesture select,.jv-drawer .jv-gesture>input{height:36px;font-size:13px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:#0a1a22;color:var(--text);max-width:100%}
++.jv-gesture>input{flex:1 1 140px}
++.jv-gesture-hold{flex-direction:row!important;align-items:center;font-size:12px!important}
++.jv-gesture-hold input{width:90px}
++.jv-gesture .jv-reset{height:36px;min-height:36px;width:auto;padding:0 14px;margin-left:auto}
+ .jv-swatches{display:flex;gap:12px}
+ .jv-swatches button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;background:var(--sw);cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--sw) 50%,transparent)}
+ .jv-swatches button.on{border-color:#fff}
+diff --git a/src/ultron/pilot_pill.py b/src/ultron/pilot_pill.py
+index 1d0e732..7ab9a2b 100644
+--- a/src/ultron/pilot_pill.py
++++ b/src/ultron/pilot_pill.py
+@@ -15,8 +15,8 @@ from PIL import Image, ImageDraw, ImageFont
+ KEY = (1, 2, 3)  # the see-through colour of the desktop window
+ W, H = 440, 44  # logical size; scaled by the screen's size factor
+ SS = 3  # supersampling
+-ACCENT = {  # by state: working/ready red, done green, stopped or waiting amber
+-    "busy": (255, 59, 59),
++ACCENT = {  # by state: working/ready blue, done green, stopped or waiting amber
++    "busy": (47, 139, 255),  # Open Mertixtan blue
+     "done": (46, 229, 157),
+     "halt": (255, 176, 46),
+ }
+diff --git a/src/ultron/server/desktop_control.py b/src/ultron/server/desktop_control.py
+index 077bdb1..9a71c4b 100644
+--- a/src/ultron/server/desktop_control.py
++++ b/src/ultron/server/desktop_control.py
+@@ -875,6 +875,20 @@ def _enter_sends(win: Any) -> str:
+     return f"the “{send[:40]}” button" if send else ""
+ 
+ 
++def _type_secret(where: str) -> str:
++    """Type a password the user enters in a private box; the model never sees it."""
++    from ultron.server import pc_access
++
++    pw = pc_access.ask_password(where)
++    if not pw:
++        return (
++            "No password was typed: password typing is off in Settings, or the user "
++            "cancelled. Ask the user to type it themselves."
++        )
++    type_text(pw, newline="enter")
++    return "Typed the password the user entered (hidden)."
++
++
+ def run(name: str, args: dict[str, Any], said: str) -> Any:
+     import uiautomation as auto
+ 
+@@ -953,7 +967,11 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
+                 str(args.get("text", ""))[:2000],
+                 str(args.get("field", "") or "").strip(),
+             )
+-            if re.search(r"pass(word|code)|\bpin\b|otp|cvv|card number", field, re.I):
++            # Open Mertixtan: "[PASSWORD]" = the user types it in a private box (if allowed).
++            secret = text.strip() == "[PASSWORD]"
++            if not secret and re.search(
++                r"pass(word|code)|\bpin\b|otp|cvv|card number", field, re.I
++            ):
+                 return "I don't type passwords, PINs, codes or card numbers. Please type that yourself."
+             if args.get("id") is not None:
+                 ctrl, why = _numbered(win, args["id"])
+@@ -965,7 +983,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
+             if field:
+                 if ctrl is None:
+                     return f"I couldn't find a field called {field} in {win.Name}."
+-                if ctrl.password:
++                if ctrl.password and not secret:
+                     return "That's a password field, so I won't type into it. Please type it yourself."
+                 focus(win.NativeWindowHandle)
+                 aim(ctrl)
+@@ -973,6 +991,10 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
+             elif not focus(win.NativeWindowHandle):
+                 return f"Windows wouldn't let me focus {win.Name}."
+             focused = auto.GetFocusedControl()
++            if secret:
++                return _type_secret(
++                    f"{win.Name} / {field or getattr(focused, 'Name', '')}"
++                )
+             if focused is not None and getattr(focused, "IsPassword", False):
+                 return "The focused field is a password field, so I won't type into it."
+             if GLIDE and not field and focused is not None:  # Pilot: fly to the field
+diff --git a/src/ultron/server/pc_access.py b/src/ultron/server/pc_access.py
+new file mode 100644
+index 0000000..7c0cc64
+--- /dev/null
++++ b/src/ultron/server/pc_access.py
+@@ -0,0 +1,220 @@
++# ruff: noqa: E501  (user-facing messages, kept whole for translation)
++"""Open Mertixtan: how far the assistant may use your keyboard and mouse.
++
++Levels (Settings > Keyboard and mouse, or ULTRON_PC_ACCESS):
++  off   - no reading the screen, no clicks, no typing, no keys
++  watch - it may read what is on screen, but never click, type or press keys
++  ask   - every click, typing and key press waits for a Yes in a Windows dialog
++  full  - it acts by itself (risky clicks and keys still wait for your yes)
++
++Passwords are a separate switch, off by default. Even when on, the model never
++sees a password: a private box on this PC asks you for it, every time, and it is
++typed straight into the field. It is never logged or shown in a reply.
++"""
++
++from __future__ import annotations
++
++import json
++import logging
++import os
++import sys
++import threading
++from pathlib import Path
++from typing import Any
++
++logger = logging.getLogger(__name__)
++
++LEVELS = ("off", "watch", "ask", "full")
++FILE = Path.home() / ".openjarvis" / "pc_access.json"
++READ_TOOLS = {"desktop_elements"}
++ACT_TOOLS = {"desktop_click", "desktop_point", "desktop_type", "desktop_keys"}
++DENIED = "The user did not allow this step"  # Pilot stops on this
++_DIALOG = threading.Lock()  # one question on screen at a time
++
++
++def _tr() -> bool:
++    return os.environ.get("ULTRON_LANG", "").lower().startswith("tr")
++
++
++def get() -> dict[str, Any]:
++    """The current level and password switch (file first, then the environment)."""
++    level = os.environ.get("ULTRON_PC_ACCESS", "full").strip().lower()
++    passwords = os.environ.get("ULTRON_ALLOW_PASSWORDS", "0") == "1"
++    try:
++        saved = json.loads(FILE.read_text(encoding="utf-8"))
++        level = str(saved.get("level", level)).lower()
++        passwords = bool(saved.get("passwords", passwords))
++    except (OSError, ValueError, AttributeError):
++        pass
++    if level not in LEVELS:
++        level = "full"
++    return {"level": level, "passwords": passwords}
++
++
++def put(level: str | None = None, passwords: bool | None = None) -> dict[str, Any]:
++    now = get()
++    if level is not None:
++        if level not in LEVELS:
++            raise ValueError(f"level must be one of {LEVELS}")
++        now["level"] = level
++    if passwords is not None:
++        now["passwords"] = bool(passwords)
++    FILE.parent.mkdir(parents=True, exist_ok=True)
++    FILE.write_text(json.dumps(now), encoding="utf-8")
++    return now
++
++
++def _describe(name: str, args: dict[str, Any]) -> str:
++    app = args.get("app") or ("etkin pencere" if _tr() else "the active window")
++    target = (
++        args.get("name")
++        or args.get("target")
++        or (f"#{args['id']}" if args.get("id") is not None else "")
++    )
++    if name == "desktop_click":
++        return (
++            f"{app} içinde “{target}” öğesine tıklansın mı?"
++            if _tr()
++            else f"Click “{target}” in {app}?"
++        )
++    if name == "desktop_point":
++        return (
++            f"{app} içinde “{target}” görünen yere tıklansın mı?"
++            if _tr()
++            else f"Click what looks like “{target}” in {app}?"
++        )
++    if name == "desktop_type":
++        text = str(args.get("text", ""))[:80]
++        return (
++            f"{app} içine şu yazılsın mı?\n\n{text}"
++            if _tr()
++            else f"Type this into {app}?\n\n{text}"
++        )
++    if name == "desktop_keys":
++        return (
++            f"{app} içinde {args.get('keys', '')} tuşlarına basılsın mı?"
++            if _tr()
++            else f"Press {args.get('keys', '')} in {app}?"
++        )
++    return name
++
++
++def confirm(question: str) -> bool:
++    """A Yes/No box on top of everything; No is the default button. False off Windows."""
++    if sys.platform != "win32":
++        return False
++    import ctypes
++
++    title = "Mertixtan - izin" if _tr() else "Mertixtan - permission"
++    # MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SYSTEMMODAL | MB_SETFOREGROUND | MB_TOPMOST
++    flags = 0x4 | 0x20 | 0x100 | 0x1000 | 0x10000 | 0x40000
++    with _DIALOG:
++        return (
++            ctypes.windll.user32.MessageBoxW(None, question, title, flags) == 6
++        )  # IDYES
++
++
++def gate(name: str, args: dict[str, Any]) -> str | None:
++    """None when the tool may run now; else the reason it may not."""
++    if name not in READ_TOOLS and name not in ACT_TOOLS:
++        return None
++    level = get()["level"]
++    if level == "off":
++        return (
++            "Klavye ve fare erişimi kapalı. Ayarlar > Klavye ve fare bölümünden açabilirsin."
++            if _tr()
++            else "Keyboard and mouse access is off. Turn it on in Settings > Keyboard and mouse."
++        )
++    if name in READ_TOOLS:
++        return None
++    if level == "watch":
++        return (
++            "Erişim seviyesi 'Yalnızca izle': ekranı okuyabilirim ama tıklayamam, yazamam."
++            if _tr()
++            else "Access is 'watch only': I can read the screen but not click or type."
++        )
++    if level == "ask" and not confirm(_describe(name, args)):
++        return DENIED + (
++            " (kullanıcı Hayır dedi), bu yüzden durdum." if _tr() else ", so I stopped."
++        )
++    return None
++
++
++def ask_password(where: str) -> str | None:
++    """Ask the user, on this PC only, for a password to type into `where`.
++
++    Returns None when passwords are switched off, the user cancels, or this is not Windows.
++    """
++    if not get()["passwords"] or sys.platform != "win32":
++        return None
++    question = (
++        f"Mertixtan şu alana bir şifre yazmak istiyor:\n{where}\n\nİzin veriyor musun?"
++        if _tr()
++        else f"Mertixtan wants to type a password into:\n{where}\n\nAllow it?"
++    )
++    if not confirm(question):
++        return None
++    out: list[str | None] = [None]
++
++    def box() -> None:
++        import tkinter as tk
++
++        root = tk.Tk()
++        root.title("Mertixtan - şifre" if _tr() else "Mertixtan - password")
++        root.attributes("-topmost", True)
++        root.resizable(False, False)
++        tk.Label(
++            root,
++            text=(
++                f"{where}\nŞifreyi yaz (Mertixtan'ın modeli bunu görmez):"
++                if _tr()
++                else f"{where}\nType the password (Mertixtan's model never sees it):"
++            ),
++            justify="left",
++            padx=12,
++            pady=8,
++        ).pack(anchor="w")
++        entry = tk.Entry(root, show="•", width=36)
++        entry.pack(padx=12, pady=(0, 8))
++
++        def ok(_e: object = None) -> None:
++            out[0] = entry.get()
++            root.destroy()
++
++        row = tk.Frame(root)
++        row.pack(pady=(0, 10))
++        tk.Button(row, text="Yaz" if _tr() else "Type", width=10, command=ok).pack(
++            side="left", padx=4
++        )
++        tk.Button(
++            row, text="Vazgeç" if _tr() else "Cancel", width=10, command=root.destroy
++        ).pack(side="left", padx=4)
++        entry.bind("<Return>", ok)
++        entry.bind("<Escape>", lambda _e: root.destroy())
++        root.after(50, entry.focus_force)
++        root.mainloop()
++
++    with _DIALOG:
++        try:
++            box()
++        except Exception:
++            logger.warning("Password box failed", exc_info=False)
++            return None
++    return out[0] or None
++
++
++def prompt_note() -> str:
++    """The line for the models: what they may do with the keyboard and mouse."""
++    now = get()
++    note = {
++        "off": " Keyboard and mouse access is OFF: do not try to read the screen, click or type.",
++        "watch": " Keyboard and mouse access is WATCH ONLY: you may read the screen but never click, type or press keys.",
++        "ask": " Each click, typing and key press is shown to the user for a Yes first.",
++        "full": "",
++    }[now["level"]]
++    if now["passwords"]:
++        note += (
++            ' To fill a password field, focus it and use type with the text "[PASSWORD]" exactly;'
++            " the user types the real password in a private box. Never ask for or repeat a password."
++        )
++    return note
+diff --git a/src/ultron/server/pilot_mode.py b/src/ultron/server/pilot_mode.py
+index 628b5b5..7b1b362 100644
+--- a/src/ultron/server/pilot_mode.py
++++ b/src/ultron/server/pilot_mode.py
+@@ -234,7 +234,14 @@ def _stream(messages: list[dict[str, Any]]):  # -> Iterator[str]
+ 
+ def _post(httpx, url: str, body: dict[str, Any], headers: dict[str, str]):  # noqa: ANN001
+     with httpx.stream(
+-        "POST", url, json=body, headers=headers, timeout=httpx.Timeout(60, read=20)
++        "POST",
++        url,
++        json=body,
++        headers=headers,
++        # a local model on the CPU can think for a long time before its first word
++        timeout=httpx.Timeout(
++            60, read=float(os.environ.get("ULTRON_PILOT_READ_S", "20"))
++        ),
+     ) as r:
+         r.raise_for_status()  # before any text, so a fallback never repeats a line
+         for line in r.iter_lines():
+@@ -333,9 +340,30 @@ def _label(cmd: str, a: dict[str, Any]) -> str:
+ 
+ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915  -> Iterator[str]
+     """Do the request, yielding what Ultron says. Ends on done, Esc twice or a nudge."""
+-    from ultron.server import desktop_control, ultron_brain
++    from ultron.server import desktop_control, pc_access, ultron_brain
+ 
+     run_tool = run_tool or ultron_brain._run_tool
++    level = pc_access.get()["level"]
++    if level in ("off", "watch"):  # Open Mertixtan: Pilot needs the keyboard and mouse
++        tr = os.environ.get("ULTRON_LANG", "").lower().startswith("tr")
++        yield (
++            "Klavye ve fare erişimi "
++            + ("kapalı" if level == "off" else "'Yalnızca izle'")
++            + " olduğu için bunu yapamıyorum. Ayarlar > Klavye ve fare"
++            " bölümünden değiştirebilirsin."
++            if tr
++            else "Keyboard and mouse access is "
++            + ("off" if level == "off" else "watch only")
++            + ", so I can't do that. Change it in Settings > Keyboard and mouse."
++        )
++        return
++    prompt = PROMPT
++    if pc_access.get()["passwords"]:
++        prompt = prompt.replace(
++            "Never type passwords, PINs or card numbers.",
++            "Never type a password yourself: for a password field use"
++            ' type "[PASSWORD]".',
++        )
+     if not _RUN.acquire(blocking=False):
+         yield "I'm already driving. Press Esc twice to stop me first."
+         return
+@@ -399,7 +427,7 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+             m = _WINDOW.search(screen)
+             app = json.loads(f'"{m[1]}"') if m else ""
+             msgs = [
+-                {"role": "system", "content": PROMPT},
++                {"role": "system", "content": prompt + ultron_brain._lang_note()},
+                 {
+                     "role": "user",
+                     "content": f"Request: {said}\n\nDone so far:\n"
+@@ -444,6 +472,9 @@ def run(conv: str, said: str, run_tool=None):  # noqa: ANN001, PLR0912, PLR0915
+                 stop.mark()
+                 done_lines.append(f"{line.strip()} -> {result[:160]}")
+                 acted = True
++                if result.startswith(pc_access.DENIED):  # a No in the Yes/No box
++                    yield finish(result, "stopped")
++                    return
+                 if result.startswith("Prepared but NOT done"):
+                     linger = 8.0
+                     yield finish(
+diff --git a/src/ultron/server/ultron_brain.py b/src/ultron/server/ultron_brain.py
+index 6b6dbf7..e673005 100644
+--- a/src/ultron/server/ultron_brain.py
++++ b/src/ultron/server/ultron_brain.py
+@@ -476,6 +476,34 @@ def _bugbounty_enabled() -> bool:
+     return not _env_disabled("ULTRON_DISABLE_BUGBOUNTY")
+ 
+ 
++def _lang_note() -> str:
++    from ultron.server import pc_access
++
++    return _name_note() + _tr_note() + pc_access.prompt_note()
++
++
++def _name_note() -> str:
++    """Open Mertixtan: the assistant's name (ULTRON_NAME, default Mertixtan)."""
++    name = os.environ.get("ULTRON_NAME", "Mertixtan").strip()
++    if not name or name.lower() == "ultron":
++        return ""
++    return (
++        f" Your name is {name} (made by Mertixtan Studios); wherever these instructions "
++        f"say Ultron, that is you, {name}. Never call yourself Ultron."
++    )
++
++
++def _tr_note() -> str:
++    """ULTRON_LANG=tr: answers in Turkish (Open Mertixtan)."""
++    if os.environ.get("ULTRON_LANG", "").lower().startswith("tr"):
++        return (
++            " Always answer the user in natural spoken Turkish (Türkçe), whatever language "
++            "the screen, the tools or earlier messages are in. Keep app, button and menu "
++            "names exactly as they appear on screen."
++        )
++    return ""
++
++
+ def _guard_prompt() -> str:
+     return (
+         _GUARD_INTRO
+@@ -483,6 +511,7 @@ def _guard_prompt() -> str:
+         + _GUARD_CORE_TOOLS
+         + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")
+         + _GUARD_OUTRO
++        + _lang_note()
+     )
+ 
+ 
+@@ -681,6 +710,12 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
+ 
+     if not owner_lock.allowed(name):
+         return "Owner lock is on: only you can change me. Turn it off in Settings to allow this."
++    from ultron.server import pc_access
++
++    if why := pc_access.gate(
++        name, args
++    ):  # Open Mertixtan: keyboard and mouse access level
++        return why
+     if (
+         name == "self_dev"
+         and args.get("action") in ("start", "go", "apply", "note")
+@@ -936,6 +971,23 @@ _PC_TASK = re.compile(
+     r"play|pause|skip|next|previous|like|follow|sort|search|switch|minimi[sz]e|maximi[sz]e)\b",
+     re.I,
+ )
++_TR_VERBS = (
++    "aç|kapat|tıkla|bas|oluştur|oyna|başlat|yaz|ara|git|kaydır|seç|gir|çalıştır|indir|"
++    "durdur|küçült|büyüt|yükle|kaydet|geç|dön|kur"
++)
++_PC_TASK_TR = re.compile(
++    rf"(?<!\w)({_TR_VERBS})(ar|ır|ir|er|ur|ür|ın|in|un|ün|sana|ıver|iver|"
++    r"ar mısın|ır mısın|ir misin|er misin|ur musun|abilir misin|ebilir misin)?(?!\w)",
++    re.I,
++)
++# Auto Pilot: a PC task runs in Pilot without saying "pilot mode" (ULTRON_AUTO_PILOT=0 turns it off)
++_AUTO_PILOT = os.environ.get("ULTRON_AUTO_PILOT", "1") != "0"
++
++
++def _pc_task(text: str) -> bool:
++    return bool(_PC_TASK.search(text) or _PC_TASK_TR.search(text))
++
++
+ _ANNOUNCED = re.compile(
+     r"\b(let me|i'?ll|i will|i'?m going to|i am going to|i'?m on it)\b|"
+     r"\b(opening|clicking|going|navigating|searching|typing|pressing|scrolling|launching|"
+@@ -1033,6 +1085,14 @@ def _pilot(on: bool) -> str:
+ 
+ 
+ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
++    (
++        re.compile(r"pilot( mod(u|unu)?)?(u|yu)? ?(kapat|durdur|bitir)\w*[.!]?", re.I),
++        lambda m: _pilot(False),
++    ),
++    (
++        re.compile(r"pilot mod(u|unu)? ?(aç|başlat)?\w*[.!]?", re.I),
++        lambda m: _pilot(True),
++    ),
+     (
+         re.compile(
+             r"(please )?(exit|close|stop|end|leave|turn off|switch off|quit) "
+@@ -1519,7 +1579,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+ 
+     from ultron.server import pilot_mode
+ 
+-    if pilot_mode.active() and desktop_control_enabled():
++    if desktop_control_enabled() and (
++        pilot_mode.active() or (_AUTO_PILOT and _pc_task(last))
++    ):
+         yield from pilot_mode.run(conv, last)
+         return
+ 
+@@ -1545,7 +1607,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
+         if m.get("role") == "user" and isinstance(m.get("content"), str)
+     ]
+     convo = [guard, *messages]
+-    if desktop_control_enabled() and _PC_TASK.search(last):
++    if desktop_control_enabled() and _pc_task(last):
+         # A PC/page task gets what Open Skydive's planner gets: the task, what the
+         # user said just before (for "it", "the first one") and Ultron's own last
+         # steps (in the guard), not the old chat, whose unfinished requests and
+@@ -1993,6 +2055,32 @@ def ultron_pilot(request: Request, on: bool) -> dict[str, Any]:
+     return {"say": _pilot(on), "on": pilot_mode.STATE["on"]}
+ 
+ 
++@ultron_router.get("/v1/ultron/pc-access")
++def ultron_pc_access_get(request: Request) -> dict[str, Any]:
++    """Open Mertixtan: the keyboard and mouse access level and the password switch."""
++    _check(request)
++    from ultron.server import pc_access
++
++    return pc_access.get()
++
++
++@ultron_router.post("/v1/ultron/pc-access")
++def ultron_pc_access_set(
++    request: Request, level: str | None = None, passwords: bool | None = None
++) -> dict[str, Any]:
++    """Change them (owner only while the owner lock is on)."""
++    _check(request)
++    from ultron import owner_lock
++    from ultron.server import pc_access
++
++    if owner_lock.locked() and not owner_lock.owner_ok.get():
++        raise HTTPException(status_code=403, detail="Owner lock is on")
++    try:
++        return pc_access.put(level, passwords)
++    except ValueError as exc:
++        raise HTTPException(status_code=400, detail=str(exc)) from exc
++
++
+ @ultron_router.post("/v1/ultron/sentinel")
+ def ultron_sentinel(request: Request, on: bool = True) -> dict[str, Any]:
+     """Settings switch between the orb and the humanoid Sentinel look."""
+diff --git a/src/ultron/ultron_desktop.py b/src/ultron/ultron_desktop.py
+index 9d4758f..82caa64 100644
+--- a/src/ultron/ultron_desktop.py
++++ b/src/ultron/ultron_desktop.py
+@@ -70,12 +70,26 @@ _STOP = re.compile(
+     r"^\W*(stop|wait|enough|quiet|shut up|cancel|ruko|bas|chup)\b\W*$", re.I
+ )
+ # ponytail: speech-to-text spellings of "Ultron"; add more here if it misses you.
+-_ULTRON = r"(ultron|ultrons|iron ?tron|iron throne|ultran|ultrin|altron|alltron|all tron|ul tron|ultra on|ultraon|old ron|ultrón)"
++_ULTRON = r"(mertixtan|mertikstan|mertiks tan|mertix tan|mertis tan|mert ix tan|mertekstan|merdikstan|mert extan|ultron|ultrons|iron ?tron|iron throne|ultran|ultrin|altron|alltron|all tron|ul tron|ultra on|ultraon|old ron|ultrón)"
+ _WAKE_PREFIX = re.compile(r"^\W*(hey|hi|he|okay|ok)?\W*" + _ULTRON + r"\b\W*", re.I)
+ _WAKE_ANY = re.compile(
+     r"\b" + _ULTRON + r"\b", re.I
+ )  # detection: "Ultron" anywhere in the burst
+-_STT_HINTS = "Ultron, bug bounty, recon, scope, findings, Telegram, Gmail, calendar, reminder, YouTube, Chrome."
++_STT_HINTS = "Mertixtan, Ultron, bug bounty, recon, scope, findings, Telegram, Gmail, calendar, reminder, YouTube, Chrome."
++# Mertixtan Turkish patch: ULTRON_STT_LANG=tr hears Turkish (multilingual Whisper) and speaks Turkish.
++# Set again by _apply_lang() once load_env() has read the keys file.
++_STT_LANG, _TR, _YES_SIR = "en", False, "Yes, sir?"
++
++
++def _apply_lang() -> None:
++    global _STT_LANG, _TR, _YES_SIR, _STT_HINTS
++    _STT_LANG = os.environ.get("ULTRON_STT_LANG", "en").strip().lower() or "en"
++    _TR = _STT_LANG.startswith("tr")
++    _YES_SIR = "Efendim?" if _TR else "Yes, sir?"
++    if _TR:
++        _STT_HINTS = "Mertixtan, Minecraft, YouTube, Chrome, aç, kapat, tıkla, yeni dünya oluştur, pilot modu."
++
++
+ _VIRTUAL = re.compile(
+     r"virtual|oculus|vad|stereo mix|sound mapper|hands-free|cable|voicemeeter", re.I
+ )
+@@ -117,6 +131,7 @@ def load_env() -> None:
+                     os.environ[k.strip()] = v.strip()
+     except OSError:
+         log.warning("No key file at %s", KEYS)
++    _apply_lang()
+ 
+ 
+ def _port_open(port: int) -> bool:
+@@ -146,7 +161,7 @@ def _is_ultron(port: int) -> bool:
+ def _is_hud(port: int) -> bool:
+     try:
+         return (
+-            "<title>Ultron</title>"
++            "<title>Mertixtan</title>"
+             in httpx.get(f"http://localhost:{port}/", timeout=2).text
+         )
+     except httpx.HTTPError:
+@@ -458,7 +473,7 @@ def _persona(text: str) -> str:
+ 
+ class Brain:
+     SYSTEM = (
+-        "You are Ultron, the user's personal AI assistant, created by your creator. Address the user as 'sir'. "
++        "You are Mertixtan, the user's personal AI assistant, made by Mertixtan Studios. Address the user as 'sir'. "
+         "Your manner is calm, confident, precise and a little dramatic, but always loyal and helpful to the user. "
+         "You are speaking out loud: answer in one to three short sentences, no lists or markdown."
+     )
+@@ -466,16 +481,23 @@ class Brain:
+     def __init__(self, mouth: Mouth):
+         self.mouth = mouth
+         self.history: list[dict] = []
++        # What the Pilot bar shows: the last thing you said or typed, and the answer so far.
++        self.asked, self.live, self.live_at = "", "", 0.0
+ 
+     def ask(self, text: str, on_text=None) -> str:
+         self.history.append({"role": "user", "content": text})
++        self.asked, self.live, self.live_at = text, "", time.time()
++        system = self.SYSTEM
++        intro = (
++            "I am Mertixtan, sir, an Artificial Intelligence made by Mertixtan Studios."
++        )
++        if _TR:
++            system += " Always answer in natural spoken Turkish (Türkçe) and call the user 'efendim'."
++            intro = "Ben Mertixtan, efendim. Mertixtan Studios'un yaptığı bir yapay zekâyım."
+         messages = [
+-            {"role": "system", "content": self.SYSTEM},
++            {"role": "system", "content": system},
+             {"role": "user", "content": "Who are you, and are you made by NVIDIA?"},
+-            {
+-                "role": "assistant",
+-                "content": "I am Ultron, sir, an Artificial Intelligence created by your creator.",
+-            },
++            {"role": "assistant", "content": intro},
+             *self.history[-12:],
+         ]
+         gen = self.mouth.gen
+@@ -493,13 +515,19 @@ class Brain:
+                         break
+                     full += delta
+                     pending += delta
++                    self.live, self.live_at = full, time.time()
+                     while m := re.match(r"^([\s\S]*?[.!?…।])(\s+)", pending):
+                         self.mouth.say(_persona(m.group(1)))
+                         pending = pending[m.end() :]
+         except Exception as exc:
+             log.warning("Brain request failed: %s", exc)
+-            full = full or "Sorry sir, I can't reach my brain right now."
++            full = full or (
++                "Üzgünüm efendim, şu an beynime ulaşamıyorum."
++                if _TR
++                else "Sorry sir, I can't reach my brain right now."
++            )
+             pending = pending or full
++            self.live, self.live_at = full, time.time()
+         if gen == self.mouth.gen:
+             self.mouth.say(_persona(pending))
+         # History goes back to the cloud, so it keeps "my creator" (no name).
+@@ -555,6 +583,9 @@ class Ears:
+     def __init__(self, app: UltronApp):
+         self.app = app
+         self.restart = threading.Event()
++        self.manual = (
++            threading.Event()
++        )  # the Pilot bar's mic button: listen now, no wake word
+ 
+     def _models(self):
+         from faster_whisper import WhisperModel
+@@ -563,7 +594,7 @@ class Ears:
+         # first moment of every burst of speech (~0.3 s on an idle CPU), then base.en hears the rest.
+         wake = WhisperModel("tiny.en", device="cpu", compute_type="int8", cpu_threads=2)
+         stt = WhisperModel(
+-            os.environ.get("ULTRON_DESKTOP_STT", "base.en"),
++            os.environ.get("ULTRON_DESKTOP_STT", "base.en" if not _TR else "small"),
+             device="cpu",
+             compute_type="int8",
+         )
+@@ -575,7 +606,7 @@ class Ears:
+             audio,
+             language="en",
+             beam_size=1,
+-            hotwords="Ultron",
++            hotwords="Mertixtan Ultron",
+             without_timestamps=True,
+         )
+         heard = " ".join(seg.text for seg in segs)
+@@ -628,6 +659,13 @@ class Ears:
+         pre: collections.deque = collections.deque(maxlen=5)
+         while not self.restart.is_set():
+             chunk = stream.read(CHUNK)[0][:, 0]
++            if self.manual.is_set():  # mic button pressed: hear the next sentence
++                self.manual.clear()
++                mouth.stop()
++                self.app.set_state("hearing")
++                self._hear(stream, stt, [], noise, wake_word=False)
++                pre.clear()
++                continue
+             if not s["listening"] or self.app.hud_listening:
+                 self.app.set_state("paused")
+                 continue
+@@ -707,7 +745,7 @@ class Ears:
+             if not voiced and time.time() - start > 5:
+                 self.app.set_state("idle")
+                 if wake_word:
+-                    self.app.mouth.say("Yes, sir?")
++                    self.app.mouth.say(_YES_SIR)
+                     self.app.conversing = True
+                 return
+         audio = np.concatenate(frames).astype(np.float32) / 32768.0
+@@ -716,7 +754,7 @@ class Ears:
+         # ("bug boundary"). For more accuracy set ULTRON_DESKTOP_STT=small (about 4x slower on CPU).
+         segs, _ = stt.transcribe(
+             audio,
+-            language="en",
++            language=_STT_LANG,
+             beam_size=5,
+             vad_filter=True,
+             initial_prompt=_STT_HINTS,
+@@ -727,7 +765,7 @@ class Ears:
+         log.info("Heard: %s", text[:200])
+         if not text or _HALLUCINATION.match(text):
+             if wake_word:
+-                self.app.mouth.say("Yes, sir?")
++                self.app.mouth.say(_YES_SIR)
+                 self.app.conversing = True
+             return
+         if not voice_id.is_owner(audio):
+@@ -743,6 +781,7 @@ class Ears:
+             self.app.conversing = False
+             return
+         self.app.conversing = True
++        self.app.brain.asked, self.app.brain.live = text, ""
+         threading.Thread(target=self.app.brain.ask, args=(text,), daemon=True).start()
+ 
+ 
+@@ -773,7 +812,7 @@ def _hud_window() -> int:
+         title, cls = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
+         user32.GetWindowTextW(hwnd, title, 64)
+         user32.GetClassNameW(hwnd, cls, 64)
+-        if title.value == "Ultron" and cls.value == "Chrome_WidgetWin_1":
++        if title.value in ("Mertixtan", "Ultron") and cls.value == "Chrome_WidgetWin_1":
+             found.append(hwnd)
+         return True
+ 
+@@ -856,6 +895,20 @@ def float_hud(on: bool) -> None:
+         _HUD_RECT.clear()
+ 
+ 
++def _blue(img):  # noqa: ANN001, ANN202
++    """Turn the orb's red to Mertixtan blue (hue shift; brightness and alpha kept)."""
++    from PIL import Image
++
++    alpha = img.getchannel("A")
++    h, sat, v = img.convert("RGB").convert("HSV").split()
++    h = h.point(
++        lambda x: round(140 + ((x + 24) % 256) * 0.12)
++    )  # reds and oranges -> blues
++    out = Image.merge("HSV", (h, sat, v)).convert("RGB").convert("RGBA")
++    out.putalpha(alpha)
++    return out
++
++
+ def orb_frames(state: str, size: int):
+     """The floating orb: loops rendered from the HUD's v3 neural orb (scripts/make_widget_orb.py)."""
+     from PIL import Image, ImageOps, ImageSequence
+@@ -865,6 +918,7 @@ def orb_frames(state: str, size: int):
+     with Image.open(Path(__file__).with_name("widget_orb") / f"{look}.webp") as im:
+         for f in ImageSequence.Iterator(im):
+             f = f.convert("RGBA").resize((size, size), Image.LANCZOS)
++            f = _blue(f)  # Open Mertixtan: the red orb, turned blue
+             if state in (
+                 "starting",
+                 "paused",
+@@ -885,7 +939,7 @@ def widget_label_font(size: int) -> tuple[str, int, str]:
+     size is given in pixels instead (a negative size). At 96 DPI the 15 pt
+     label is 20 px tall, and it keeps that share of the orb at any scale.
+     """
+-    return ("Segoe UI", -max(13, round(size * 0.16 * 96 / 72)), "bold")
++    return ("Segoe UI", -max(10, round(size * 0.11 * 96 / 72)), "bold")
+ 
+ 
+ class Widget:
+@@ -935,10 +989,10 @@ class Widget:
+         font = widget_label_font(self.SIZE)
+         ty = self.SIZE + self.LABEL_H // 2
+         self.canvas.create_text(
+-            self.SIZE // 2 + 1, ty + 1, text="ULTRON", fill="#1a0202", font=font
++            self.SIZE // 2 + 1, ty + 1, text="MERTIXTAN", fill="#02081a", font=font
+         )
+         self.canvas.create_text(
+-            self.SIZE // 2, ty, text="ULTRON", fill="#ff3b2e", font=font
++            self.SIZE // 2, ty, text="MERTIXTAN", fill="#2f8bff", font=font
+         )
+         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+         x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
+@@ -974,8 +1028,14 @@ class Widget:
+         threading.Thread(target=render, daemon=True, name="ultron-orb").start()
+         self._pill_init(tk, sw)
+         self.menu = tk.Menu(self.win, tearoff=0)
+-        self.menu.add_command(label="Open Ultron", command=open_hud)
++        self.menu.add_command(
++            label="Mertixtan'ı aç" if _TR else "Open Mertixtan", command=open_hud
++        )
+         self.menu.add_command(label="Hide this widget", command=app.toggle_widget)
++        self.menu.add_command(
++            label="Pilot çubuğu: aç/kapat" if _TR else "Pilot bar: show/hide",
++            command=self._bar_toggle,
++        )
+         for ev, fn in (
+             ("<ButtonPress-1>", self._down),
+             ("<B1-Motion>", self._drag),
+@@ -1006,6 +1066,148 @@ class Widget:
+         hwnd = user32.GetParent(self.pill.winfo_id())
+         ex = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE: layered, click-through
+         user32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20)
++        self._bar_init(tk, sw, w, round(10 * self.pill_k) + h)
++
++    def _bar_init(self, tk, sw: int, w: int, top: int) -> None:  # noqa: ANN001
++        """Under the pill (which lets clicks through): a mic button, a type box and
++        Ultron's answer in small text. Clickable, unlike the pill."""
++        bg, fg, dim, acc = "#0b1220", "#e6edf7", "#8a97ab", "#2f8bff"
++        k = self.pill_k
++        self.bar = tk.Toplevel(self.root)
++        self.bar.overrideredirect(True)
++        self.bar.attributes("-topmost", True, "-alpha", 0.94)
++        self.bar.configure(bg=bg, highlightthickness=1, highlightbackground="#1d2a40")
++        row = tk.Frame(self.bar, bg=bg)
++        row.pack(fill="x", padx=round(6 * k), pady=(round(5 * k), 0))
++        btn = dict(
++            bg="#15223a",
++            fg=fg,
++            activebackground=acc,
++            activeforeground="white",
++            bd=0,
++            relief="flat",
++            cursor="hand2",
++            font=("Segoe UI", round(9 * k)),
++            padx=round(6 * k),
++        )
++        self.bar_mic = tk.Button(
++            row,
++            text="\u25cf Konuş" if _TR else "\u25cf Talk",
++            command=self._bar_listen,
++            **btn,
++        )
++        self.bar_mic.pack(side="left", padx=(0, round(4 * k)))
++        tk.Button(
++            row,
++            text="\u2328 Yaz" if _TR else "\u2328 Type",
++            command=self._bar_type,
++            **btn,
++        ).pack(side="left")
++        self.bar_entry = tk.Entry(
++            row,
++            bg="#0f1a2e",
++            fg=fg,
++            insertbackground=fg,
++            bd=0,
++            relief="flat",
++            font=("Segoe UI", round(9 * k)),
++        )
++        self.bar_entry.bind("<Return>", self._bar_send)
++        self.bar_entry.bind("<Escape>", lambda _e: self._bar_type(False))
++        self.bar_hint = tk.Label(
++            row,
++            bg=bg,
++            fg=dim,
++            font=("Segoe UI", round(8 * k)),
++            anchor="w",
++            text="Konuş veya yaz" if _TR else "Talk or type",
++        )
++        self.bar_hint.pack(side="left", fill="x", expand=True, padx=round(6 * k))
++        self.bar_asked = tk.Label(
++            self.bar,
++            bg=bg,
++            fg=dim,
++            anchor="w",
++            justify="left",
++            font=("Segoe UI", round(8 * k)),
++            wraplength=w - round(26 * k),
++        )
++        self.bar_asked.pack(fill="x", padx=round(7 * k))
++        self.bar_reply = tk.Label(
++            self.bar,
++            bg=bg,
++            fg=fg,
++            anchor="w",
++            justify="left",
++            font=("Segoe UI", round(9 * k)),
++            wraplength=w - round(26 * k),
++        )
++        self.bar_reply.pack(fill="x", padx=round(7 * k), pady=(0, round(5 * k)))
++        self.bar_geo = (w, (sw - w) // 2, top + round(4 * k))
++        self.bar.geometry(f"{w}x{round(36 * k)}+{self.bar_geo[1]}+{self.bar_geo[2]}")
++        self.bar.withdraw()
++        self.bar_shown, self.bar_typing, self.bar_last = False, False, ("", "", "")
++
++    def _bar_toggle(self) -> None:
++        self.app.s["pilot_bar"] = not self.app.s.get("pilot_bar", False)
++        save_settings(self.app.s)
++
++    def _bar_listen(self) -> None:
++        self.app.ears.manual.set()
++        self.bar_hint.configure(text="Dinliyorum..." if _TR else "Listening...")
++
++    def _bar_type(self, on: bool | None = None) -> None:
++        self.bar_typing = (not self.bar_typing) if on is None else on
++        if self.bar_typing:
++            self.bar_hint.pack_forget()
++            self.bar_entry.pack(
++                side="left", fill="x", expand=True, padx=round(6 * self.pill_k)
++            )
++            self.bar_entry.focus_force()
++        else:
++            self.bar_entry.pack_forget()
++            self.bar_hint.pack(
++                side="left", fill="x", expand=True, padx=round(6 * self.pill_k)
++            )
++
++    def _bar_send(self, _e=None) -> None:  # noqa: ANN001
++        text = self.bar_entry.get().strip()
++        if not text:
++            return
++        self.bar_entry.delete(0, "end")
++        self.app.mouth.stop()
++        self.app.conversing = True
++        self.app.brain.asked, self.app.brain.live = text, ""
++        threading.Thread(target=self.app.brain.ask, args=(text,), daemon=True).start()
++
++    def _bar_frame(self, show: bool) -> None:
++        if show != self.bar_shown:
++            (self.bar.deiconify if show else self.bar.withdraw)()
++            self.bar_shown = show
++        if not show:
++            return
++        b = self.app.brain
++        state = self.app.state or ""
++        hint = {
++            "hearing": "Dinliyorum..." if _TR else "Listening...",
++            "thinking": "Düşünüyorum..." if _TR else "Thinking...",
++        }.get(state, "Konuş veya yaz" if _TR else "Talk or type")
++        reply = re.sub(r"\s+", " ", b.live).strip()
++        if len(reply) > 260:
++            reply = "\u2026" + reply[-259:]
++        asked = ("Sen: " if _TR else "You: ") + b.asked[:120] if b.asked else ""
++        now = (hint, asked, reply)
++        if now == self.bar_last:
++            return
++        self.bar_last = now
++        self.bar_hint.configure(text=hint)
++        self.bar_mic.configure(bg="#2f8bff" if state == "hearing" else "#15223a")
++        self.bar_asked.configure(text=asked)
++        self.bar_reply.configure(text=reply)
++        self.bar.update_idletasks()
++        w, x, y = self.bar_geo
++        self.bar.geometry(f"{w}x{self.bar.winfo_reqheight()}+{x}+{y}")
++        self.bar.attributes("-topmost", True)
+ 
+     def _pill_frame(self) -> None:
+         from PIL import ImageTk
+@@ -1013,6 +1215,9 @@ class Widget:
+         from ultron import pilot_pill
+ 
+         status, info = self.app.pilot, self.app.pilot_info
++        self._bar_frame(
++            bool(status) or self.bar_typing or self.app.s.get("pilot_bar", False)
++        )
+         if bool(status) != self.pill_shown:
+             (self.pill.deiconify if status else self.pill.withdraw)()
+             self.pill_shown = bool(status)
+@@ -1087,24 +1292,24 @@ class Widget:
+ 
+ class UltronApp:
+     COLORS = {
+-        "idle": (255, 40, 30),
+-        "follow": (255, 90, 40),
+-        "hearing": (255, 70, 50),
+-        "thinking": (255, 150, 30),
+-        "speaking": (255, 30, 20),
++        "idle": (40, 130, 255),
++        "follow": (60, 160, 255),
++        "hearing": (80, 175, 255),
++        "thinking": (120, 200, 255),
++        "speaking": (30, 110, 255),
+         "paused": (110, 110, 110),
+         "error": (180, 0, 200),
+         "starting": (110, 110, 110),
+     }
+     TIPS = {
+-        "idle": 'Ultron: say "Ultron"',
+-        "follow": "Ultron: listening for your follow-up",
+-        "hearing": "Ultron: hearing you",
+-        "thinking": "Ultron: thinking",
+-        "speaking": "Ultron: speaking",
+-        "paused": "Ultron: microphone off",
+-        "error": "Ultron: microphone problem (see desktop.log)",
+-        "starting": "Ultron: starting up",
++        "idle": 'Mertixtan: say "Mertixtan"',
++        "follow": "Mertixtan: listening for your follow-up",
++        "hearing": "Mertixtan: hearing you",
++        "thinking": "Mertixtan: thinking",
++        "speaking": "Mertixtan: speaking",
++        "paused": "Mertixtan: microphone off",
++        "error": "Mertixtan: microphone problem (see desktop.log)",
++        "starting": "Mertixtan: starting up",
+     }
+ 
+     def __init__(self):
+@@ -1163,7 +1368,7 @@ class UltronApp:
+                     ):  # don't read out stale reminders
+                         self.mouth.say(_persona(ev["text"]))
+                         if self.icon is not None:
+-                            self.icon.notify(ev["text"][:250], "Ultron")
++                            self.icon.notify(ev["text"][:250], "Mertixtan")
+             except Exception:
+                 pass
+             # the float and Pilot's pill follow quickly
+@@ -1220,14 +1425,18 @@ class UltronApp:
+             for n in list_mics()
+         ]
+         return pystray.Menu(
+-            Item("Open Ultron", lambda *_: open_hud(), default=True),
++            Item(
++                "Mertixtan'ı aç" if _TR else "Open Mertixtan",
++                lambda *_: open_hud(),
++                default=True,
++            ),
+             Item(
+                 "Floating widget",
+                 lambda *_: self.toggle_widget(),
+                 checked=lambda _i: self.s.get("widget", True),
+             ),
+             Item(
+-                'Listening ("Ultron")',
++                'Dinliyor ("Mertixtan")' if _TR else 'Listening ("Mertixtan")',
+                 self._toggle("listening"),
+                 checked=lambda _i: self.s["listening"],
+             ),
+@@ -1249,12 +1458,16 @@ class UltronApp:
+             ),
+             pystray.Menu.SEPARATOR,
+             Item(
+-                "Support Ultron",
++                "Mertixtan Studios",
++                lambda *_: webbrowser.open("https://mertixtanstudios.com"),
++            ),
++            Item(
++                "Open Mertixtan (GitHub)",
+                 lambda *_: webbrowser.open(
+-                    "https://github.com/codeWithNitish01/OpenUltron#support-ultron"
++                    "https://github.com/MertixtanStudios/open-mertixtan"
+                 ),
+             ),
+-            Item("Quit Ultron", self.quit),
++            Item("Mertixtan'ı kapat" if _TR else "Quit Mertixtan", self.quit),
+         )
+ 
+     def toggle_widget(self) -> None:
+@@ -1274,7 +1487,7 @@ class UltronApp:
+         self.set_state("idle")
+         threading.Thread(target=self._events, daemon=True, name="ultron-events").start()
+         threading.Thread(target=self.ears.run, daemon=True, name="ultron-ears").start()
+-        self.mouth.say("Ultron online.")
++        self.mouth.say("Mertixtan hazır." if _TR else "Mertixtan online.")
+ 
+     def run(self) -> None:
+         import pystray
+@@ -1282,7 +1495,7 @@ class UltronApp:
+         self.icon = pystray.Icon(
+             "ultron",
+             self._image(self.COLORS["starting"]),
+-            "Ultron: starting up",
++            "Mertixtan: starting up",
+             self.menu(),
+         )
+         threading.Thread(target=self._boot, daemon=True, name="ultron-boot").start()
+diff --git a/tests/server/test_ultron_reply_events.py b/tests/server/test_ultron_reply_events.py
+index e0d6338..d84a750 100644
+--- a/tests/server/test_ultron_reply_events.py
++++ b/tests/server/test_ultron_reply_events.py
+@@ -42,6 +42,8 @@ def brain(monkeypatch):
+         ultron_brain, "_run_tool", lambda conv, name, args, said="": "ok"
+     )
+     monkeypatch.setattr(assistant_tools, "memory_facts", lambda: [])
++    # These tests cover the chat path; auto Pilot has its own test below.
++    monkeypatch.setattr(ultron_brain, "_AUTO_PILOT", False)
+     ultron_brain._DRAFTS.clear()
+     ultron_brain._FINAL.clear()
+     return ultron_brain
+@@ -112,3 +114,27 @@ def _split(body: str, mark: str) -> tuple[str, list[dict]]:
+         frames.append(json.loads(line))
+         text.append(tail)
+     return "".join(text), frames
++
++
++def test_auto_pilot_takes_pc_tasks(brain, monkeypatch):
++    from ultron.server import pilot_mode
++
++    seen = []
++
++    def run(_conv, text):
++        seen.append(text)
++        yield "pilot"
++
++    monkeypatch.setattr(brain, "_AUTO_PILOT", True)
++    monkeypatch.setattr(brain, "desktop_control_enabled", lambda: True)
++    monkeypatch.setattr(pilot_mode, "active", lambda: False)
++    monkeypatch.setattr(pilot_mode, "run", run)
++    monkeypatch.setattr(brain, "_chat_stream", _script(0))
++    for ask in ("open the calculator", "hesap makinesini aç"):
++        out = "".join(
++            p for p in brain.reply_stream("t", [{"role": "user", "content": ask}])
++        )
++        assert out.strip() == "pilot"
++    assert seen == ["open the calculator", "hesap makinesini aç"]
++    chat = [{"role": "user", "content": "how are you?"}]
++    assert "".join(brain.reply_stream("t", chat)).strip() == "Here you go, sir."
+diff --git a/tests/test_desktop_widget_dpi.py b/tests/test_desktop_widget_dpi.py
+index a8db285..4e4f45a 100644
+--- a/tests/test_desktop_widget_dpi.py
++++ b/tests/test_desktop_widget_dpi.py
+@@ -1,4 +1,4 @@
+-"""The orb's "ULTRON" label keeps its size relative to the orb at any display scale."""
++"""The orb's "MERTIXTAN" label keeps its size relative to the orb at any display scale."""
+ 
+ from __future__ import annotations
+ 
+@@ -24,7 +24,7 @@ def test_label_font_is_in_pixels(dpi):
+ 
+ 
+ def test_label_matches_original_look_at_100_percent():
+-    assert ultron_desktop.widget_label_font(96) == ("Segoe UI", -20, "bold")
++    assert ultron_desktop.widget_label_font(96) == ("Segoe UI", -14, "bold")
+ 
+ 
+ @pytest.mark.parametrize("dpi", DPIS)
+diff --git a/tests/test_pc_access.py b/tests/test_pc_access.py
+new file mode 100644
+index 0000000..5cb4054
+--- /dev/null
++++ b/tests/test_pc_access.py
+@@ -0,0 +1,63 @@
++"""Open Mertixtan: keyboard and mouse access levels and the password switch."""
++
++from __future__ import annotations
++
++import pytest
++
++from ultron.server import pc_access
++
++
++@pytest.fixture(autouse=True)
++def _tmp_file(tmp_path, monkeypatch):
++    monkeypatch.setattr(pc_access, "FILE", tmp_path / "pc_access.json")
++    monkeypatch.delenv("ULTRON_PC_ACCESS", raising=False)
++    monkeypatch.delenv("ULTRON_ALLOW_PASSWORDS", raising=False)
++
++
++def test_defaults_full_and_no_passwords():
++    assert pc_access.get() == {"level": "full", "passwords": False}
++
++
++def test_off_blocks_reading_and_acting():
++    pc_access.put("off")
++    assert pc_access.gate("desktop_elements", {})
++    assert pc_access.gate("desktop_click", {"name": "OK"})
++    assert pc_access.gate("open_app", {"name": "x"}) is None  # not keyboard/mouse
++
++
++def test_watch_reads_but_never_acts():
++    pc_access.put("watch")
++    assert pc_access.gate("desktop_elements", {}) is None
++    for tool in ("desktop_click", "desktop_type", "desktop_keys", "desktop_point"):
++        assert pc_access.gate(tool, {})
++
++
++def test_ask_needs_a_yes(monkeypatch):
++    pc_access.put("ask")
++    monkeypatch.setattr(pc_access, "confirm", lambda q: False)
++    assert pc_access.gate("desktop_type", {"text": "hi"}).startswith(pc_access.DENIED)
++    monkeypatch.setattr(pc_access, "confirm", lambda q: True)
++    assert pc_access.gate("desktop_type", {"text": "hi"}) is None
++
++
++def test_full_acts():
++    pc_access.put("full")
++    assert pc_access.gate("desktop_click", {"name": "OK"}) is None
++
++
++def test_passwords_off_never_asks(monkeypatch):
++    asked = []
++    monkeypatch.setattr(pc_access, "confirm", lambda q: asked.append(q) or True)
++    assert pc_access.ask_password("Login / Password") is None
++    assert not asked
++
++
++def test_bad_level_refused():
++    with pytest.raises(ValueError):
++        pc_access.put("everything")
++
++
++def test_prompt_note_mentions_placeholder_only_when_allowed():
++    assert "[PASSWORD]" not in pc_access.prompt_note()
++    pc_access.put(passwords=True)
++    assert "[PASSWORD]" in pc_access.prompt_note()

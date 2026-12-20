@@ -1,0 +1,113 @@
+name: Open Mertixtan - tek EXE
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'mertixtan-exe/**', '.github/workflows/derle-mertixtan.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: open-mertixtan-exe
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Betiklerin sozdizimi (Windows PowerShell 5.1)
+        working-directory: mertixtan-exe/scripts
+        run: |
+          $hata = 0
+          Get-ChildItem *.ps1 | ForEach-Object {
+            $t = $null; $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$t, [ref]$e)
+            if ($e) { $hata++; $e | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" } } else { Write-Host "$($_.Name) ok" }
+          }
+          if ($hata) { exit 1 }
+
+      - name: EXE derle (.NET Framework csc)
+        working-directory: mertixtan-exe
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $res = Get-ChildItem scripts -File | ForEach-Object { "/resource:scripts\$($_.Name),$($_.Name)" }
+          & $csc /nologo /target:winexe /optimize+ /codepage:65001 /out:Mertixtan.exe /win32icon:launcher\mertixtan.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll @res launcher\Mertixtan.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item Mertixtan.exe | Format-List Name, Length
+
+      - name: EXE acilis testi (betikleri cikariyor mu)
+        working-directory: mertixtan-exe
+        run: |
+          $p = Start-Process -FilePath .\Mertixtan.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Host "EXE kapandi: $($p.ExitCode)"; exit 1 }
+          $k = Join-Path $env:LOCALAPPDATA 'Mertixtan\scripts'
+          Get-ChildItem $k | Format-Table Name, Length
+          foreach ($f in 'kur.bat','kur.ps1','ayarlar.ps1','mimo.ps1','mertixtan.patch','baslat.bat','mimo-2b.bat','mimo-4b.bat') {
+            if (-not (Test-Path (Join-Path $k $f))) { Write-Host "Eksik: $f"; exit 1 }
+          }
+          if ((Get-FileHash (Join-Path $k 'mertixtan.patch')).Hash -ne (Get-FileHash scripts\mertixtan.patch).Hash) { Write-Host 'Yama bozuldu'; exit 1 }
+          Stop-Process -Id $p.Id -Force
+
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Gercek kurulum testi (kur.ps1, Windows)
+        run: |
+          npm install -g npm@11
+          & "$env:LOCALAPPDATA\Mertixtan\scripts\kur.ps1" -BaslatmaSorma
+          if (-not $?) { exit 1 }
+          git -C "$env:USERPROFILE\OpenUltron" log --oneline -2
+          git -C "$env:USERPROFILE\OpenUltron" status --short
+
+      - name: Mertixtan testleri (Windows)
+        continue-on-error: true
+        run: |
+          Set-Location "$env:USERPROFILE\OpenUltron"
+          uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser --extra dev
+          uv run pytest -q -p no:cacheprovider tests/test_pc_access.py tests/test_pilot_mode.py tests/test_desktop_widget_dpi.py tests/server/test_ultron_reply_events.py tests/server/test_pending_expiry.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          uv run python -c "import ultron.ultron_desktop as d; d.load_env(); print('desktop import ok', d._TR, d._STT_LANG)"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Set-Location frontend
+          npx tsc -b --noEmit
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: MIMO 2B indirme testi (SHA-256 + sunucu + cevap)
+        continue-on-error: true
+        run: |
+          & "$env:LOCALAPPDATA\Mertixtan\scripts\mimo.ps1" -Boyut 2b
+          if (-not $?) { exit 1 }
+          $govde = '{"model":"mimo","max_tokens":30,"messages":[{"role":"user","content":"Tek kelimeyle: merhaba"}]}'
+          $r = Invoke-RestMethod -Uri http://127.0.0.1:8090/v1/chat/completions -Method Post -ContentType 'application/json' `
+            -Headers @{ Authorization = "Bearer $((Get-Content (Join-Path $env:LOCALAPPDATA 'MIMO-Yerel\anahtar.txt') -Raw).Trim())" } -Body $govde -TimeoutSec 600
+          Write-Host "MIMO 2B cevap: $($r.choices[0].message.content)"
+          Get-Content "$env:USERPROFILE\.openjarvis\cloud-keys.env" | ForEach-Object { ($_ -split '=')[0] }
+
+      - name: Paketle ve yayinla
+        working-directory: mertixtan-exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force paket | Out-Null
+          Copy-Item Mertixtan.exe paket\
+          @"
+          Open Mertixtan - Mertixtan Studios
+          1) Mertixtan.exe'ye cift tiklayin.
+          2) "Kur / Guncelle" (ilk seferde birkac dakika).
+          3) "Model ve API anahtari" ile Gemini, Groq, yerel model ya da kendi sunucunuzu secin.
+          4) Istersen "MIMO 2B indir" (hizli) ya da "MIMO 4B indir" (daha akilli).
+          Open Ultron (Nitish, Apache-2.0) uzerine kuruludur.
+          "@ | Set-Content paket\OKU.txt -Encoding UTF8
+          Compress-Archive -Path paket\* -DestinationPath Open-Mertixtan.zip -Force
+          (Get-FileHash Open-Mertixtan.zip).Hash
+          gh release view mertixtan-exe 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create mertixtan-exe --target main --title 'Open Mertixtan EXE' --notes 'Mertixtan.exe: kurulum, ayarlar, MIMO 2B/4B. Open-Mertixtan.zip dosyasini indirin.' }
+          gh release upload mertixtan-exe Open-Mertixtan.zip --clobber
